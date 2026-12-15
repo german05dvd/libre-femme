@@ -114,7 +114,25 @@ function App() {
   const [catalogError, setCatalogError] = useState('')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const galleryTouchStart = useRef<number | null>(null)
+  const [flightTrail, setFlightTrail] = useState<Array<{ x: number; y: number }>>([])
   const productReturnPath = useRef('/')
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const recordFlight = () => {
+      const progress = window.scrollY
+      const x = window.innerWidth * (.13 + .72 * (.5 + .5 * Math.cos(progress * .0009)))
+      const y = window.innerHeight * (.37 + .1 * (.5 - .5 * Math.cos(progress * .00105)))
+      setFlightTrail((trail) => [...trail.slice(-28), { x, y }])
+    }
+    recordFlight()
+    window.addEventListener('scroll', recordFlight, { passive: true })
+    window.addEventListener('resize', recordFlight)
+    return () => {
+      window.removeEventListener('scroll', recordFlight)
+      window.removeEventListener('resize', recordFlight)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -375,31 +393,40 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
-      <div className="announcement">Una forma más libre de vestir <span>✳</span> Piezas elegidas para ti</div>
-      <header className="site-header">
-        <button className="mobile-menu-button" type="button" aria-label="Abrir menú" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? 'Cerrar' : 'Menú'}</button>
-        <a className="wordmark" href="#inicio" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
-        <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
-          <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
-          <a href="/#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
-        </nav>
-        <button className="cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} artículos`}>Bolsa <span className="cart-count">{cartCount}</span></button>
-      </header>
-
       <main>
         <section className="hero-section hero-editorial" id="inicio">
+          <header className="site-header">
+            <a className="wordmark" href="#inicio" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
+            <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
+              <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
+              <a href="#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
+              <button type="button" className="icon-trigger search-trigger" aria-label="Buscar prendas" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => document.querySelector<HTMLInputElement>('.product-search input')?.focus(), 400) }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.5 4.5"/></svg></button>
+              <button className="icon-trigger cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} artículos`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span className="cart-count">{cartCount}</span></button>
+            </nav>
+            <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? 'Cerrar' : 'Menú'}</button>
+          </header>
+          <div className="hero-image" role="img" aria-label="Rincón de boutique con prendas de lino en tonos naturales" />
+          <div className="hero-wash" />
           <div className="hero-copy">
             <p className="eyebrow"><span className="eyebrow-line" /> LIBRE FEMME · VESTIR CON LIBERTAD</p>
-            <h1 className="hero-headline">Viste a tu manera.<span className="hero-headline-accent"> Sin límites.</span></h1>
-            <p className="hero-description">Prendas que hablan de ti. Texturas, formas y detalles elegidos para acompañarte a tu manera.</p>
-            <a className="hero-discover" href="#coleccion">EXPLORAR PRENDAS <span aria-hidden="true">↗</span></a>
-            <div className="hero-edition"><span>01 — 26</span><span>UNA EXPRESIÓN PROPIA</span></div>
+            <h1 className="hero-headline">Ropa con intención,<br /><em>para una mujer libre.</em></h1>
+            <p className="hero-description">Piezas elegidas para acompañarte a tu manera. Encuentra lo que se siente como tú.</p>
+            <a className="hero-discover" href="#post-hero">DESCUBRIR LA COLECCIÓN <span aria-hidden="true">↗</span></a>
           </div>
-          <div className="hero-gallery" aria-label="Inspiración editorial LIBRE femme">
-            <figure className="hero-photo hero-photo-main"><img src="/images/hero-main.webp" alt="Modelo con vestido oliva, inspiración editorial de LIBRE femme" width="750" height="1000" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('photo-fallback') }} /><span className="photo-label">LIBRE FEMME / EDITORIAL</span></figure>
-            <figure className="hero-photo hero-photo-detail"><img src="/images/hero-detail.webp" alt="Identidad visual LIBRE femme en tonos arena y chocolate" width="800" height="756" decoding="async" /><span className="photo-detail-index">FORMA · TEXTURA · ACTITUD</span></figure>
-            <span className="gallery-stamp">VISTE<br /><em>tu esencia</em></span>
+          <a className="hero-scroll-link" href="#post-hero" aria-label="Continuar a la siguiente sección"><span>CONTINÚA</span><i aria-hidden="true">⟶</i></a>
+          <span className="hero-caption">COLECCIÓN · FORMA · TEXTURA</span>
+        </section>
+
+        <section className="post-hero" id="post-hero">
+          <div className="post-hero-copy">
+            <p className="eyebrow"><span className="eyebrow-line" /> UNA EXPRESIÓN PROPIA</p>
+            <h2>Viste a tu manera.<br /><em>Sin límites.</em></h2>
+            <p>Prendas que hablan de ti. Texturas, formas y detalles elegidos para que tu esencia sea la protagonista.</p>
+            <a className="post-hero-link" href="#coleccion">Explora la colección <span>↗</span></a>
           </div>
+          <div className="post-hero-image" role="img" aria-label="Flores delicadas y lino bajo la luz de la tarde" />
+          <svg className="post-hero-flight" viewBox="0 0 900 180" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 108 C130 22 214 158 365 94 S605 44 733 92"/><g transform="translate(735 60) rotate(8)"><path d="M2 23c10-6 21-8 33-5 10 2 18 1 29-6l12-1-10 10c-7 4-16 5-24 4-8 8-18 10-28 5l-8-1-7 7 3-11Zm18 5L5 41l20-9m10-8 14 13-18-8Z"/><path d="M31 19C27 8 19 1 21-5c10 2 19 12 21 23Zm3 1C42 10 52 4 59 7c-2 8-9 14-17 17Z"/><path d="m72 12 20-6"/></g></svg>
+          <span className="post-hero-note">SÉ QUIEN QUIERAS SER · LIBRE FEMME</span>
         </section>
 
         <section className="collection-section section-wrap" id="coleccion">
@@ -456,9 +483,12 @@ function App() {
           <div className="seo-guides-grid">{seoContent.pages.filter((page) => page.kind === 'article').map((page) => <article className="seo-guide-card" key={page.slug}><p className="eyebrow">GUÍA DE ESTILO</p><h3><a href={'/' + page.path + '/'}>{page.h1}</a></h3><p>{page.description}</p><a className="seo-guide-link" href={'/' + page.path + '/'}>Leer guía ↗</a></article>)}</div>
           <a className="seo-how-to-buy" href="/guia/como-comprar-en-libre-femme/">Cómo comprar en LIBRE femme ↗</a>
         </section>
-
-
+        <section className="closing-editorial">
+          <div><p className="eyebrow"><span className="eyebrow-line" /> UNA PRENDA, UNA HISTORIA</p><h2>La libertad también<br/><em>se viste.</em></h2></div>
+          <a className="closing-contact" href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent('Hola, LIBRE femme. Quisiera conocer más de la colección.')}`} target="_blank" rel="noreferrer">¿Te ayudamos a elegir? <span>Hablemos por WhatsApp ↗</span></a>
+        </section>
       </main>
+      <footer className="site-footer"><a className="wordmark" href="#inicio">LIBRE <span>femme</span></a><p>Prendas que hablan de ti. Texturas, formas y detalles elegidos para acompañarte a tu manera.</p><nav aria-label="Enlaces de pie"><a href="#coleccion">Colección</a><a href="#inspiracion">Inspiración</a><a href="/guia/como-comprar-en-libre-femme/">Cómo comprar</a></nav><span>© {new Date().getFullYear()} LIBRE femme</span></footer>
 
 
 
@@ -517,10 +547,11 @@ function App() {
       {cartOpen && <div className="drawer-backdrop" role="presentation" onClick={() => setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" onClick={(event) => event.stopPropagation()}>
         <div className="drawer-heading"><div><p className="eyebrow">TU SELECCIÓN</p><h2 id="cart-title">Tu bolsa <span>({cartCount})</span></h2></div><button className="close-drawer" type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar bolsa">×</button></div>
         {cartItems.length === 0 ? <div className="empty-cart"><span>✳</span><h3>Tu bolsa está esperando.</h3><p>Explora la colección y añade las piezas que más conecten contigo.</p><button className="button button-dark" type="button" onClick={() => { setCartOpen(false); document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }) }}>Ver colección</button></div> : <>
-          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => <div className="cart-line" key={key}><div className="cart-thumb product-art-cream"><div className="garment-shape" aria-hidden="true"><span /></div></div><div className="cart-line-info"><h3>{product.name}</h3><span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span><div className="quantity-control"><button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Añadir una unidad de ${product.name}`} onClick={() => changeQuantity(key, 1)}>+</button></div></div><strong>{formatPrice(variant.sale_price * quantity)}</strong></div>)}</div>
+          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => <div className="cart-line" key={key}><div className="cart-thumb product-art-cream">{product.images[0] ? <img src={product.images[0].url} alt="" /> : <div className="garment-shape" aria-hidden="true"><span /></div>}</div><div className="cart-line-info"><h3>{product.name}</h3><span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span><div className="quantity-control"><button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Añadir una unidad de ${product.name}`} onClick={() => changeQuantity(key, 1)}>+</button></div></div><strong>{formatPrice(variant.sale_price * quantity)}</strong></div>)}</div>
           <div className="cart-summary"><div><span>Subtotal estimado</span><strong>{formatPrice(cartTotal)} USD</strong></div><p>La disponibilidad, entrega y total final se confirman por WhatsApp. Este envío no reserva existencias.</p><a className="button button-dark checkout-button" href={whatsappUrl} target="_blank" rel="noreferrer">Solicitar pedido por WhatsApp <span aria-hidden="true">↗</span></a></div>
         </>}
       </aside></div>}
+      {flightTrail.length > 1 && <svg className="scroll-flight" aria-hidden="true" viewBox={`0 0 ${typeof window !== 'undefined' ? window.innerWidth : 1200} ${typeof window !== 'undefined' ? window.innerHeight : 800}`} preserveAspectRatio="none"><path d={flightTrail.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ')} /><g transform={`translate(${flightTrail[flightTrail.length - 1].x - 24} ${flightTrail[flightTrail.length - 1].y - 20})`}><path className="bird-body" d="M0 25c17-9 31-13 47-11 12 1 25 7 37 14-16-4-27-5-37-4l24 15-34-8-17 8 6-12C16 26 8 26 0 25Z"/><path className="bird-wing" d="m28 26-5-18 13 15M31 27l11-17 2 20"/><path className="bird-beak" d="m82 22 13-5"/></g></svg>}
     </div>
   )
 }
