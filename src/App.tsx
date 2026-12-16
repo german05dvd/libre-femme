@@ -121,19 +121,20 @@ function App() {
   useEffect(() => {
     const zone = heroZoneRef.current
     const track = heroTrackRef.current
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (!zone || !track || reduceMotion.matches) return
+    if (!zone || !track) return
     const mobileQuery = window.matchMedia('(max-width: 700px)')
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
     const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
     let frame = 0
     let targetProgress = 0
     let currentProgress = 0
-    let initialized = false
+    let lastTouchY: number | null = null
+
     const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mobileQuery.matches && mainImage && postImage) {
-        const blend = Math.min(1, Math.max(0, (progress - 0.34) / 0.32))
+        const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
         const smoothBlend = blend * blend * (3 - 2 * blend)
         mainImage.style.opacity = String(1 - smoothBlend)
         postImage.style.opacity = String(smoothBlend)
@@ -142,32 +143,66 @@ function App() {
         if (postImage) postImage.style.opacity = ''
       }
     }
+
     const animate = () => {
       const difference = targetProgress - currentProgress
-      const easing = difference > 0 ? 0.28 : 0.095
+      const easing = reduceMotion.matches ? 1 : difference > 0 ? 0.24 : 0.085
       currentProgress += difference * easing
       if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
       paint(currentProgress)
       if (currentProgress !== targetProgress) frame = requestAnimationFrame(animate)
       else frame = 0
     }
-    const update = () => {
-      const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
-      // Leave a short pinned pause at the end of the post-hero before normal page scrolling resumes.
-      const mobileHold = mobileQuery.matches ? 0.15 : 0.10
-      const rawProgress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
-      targetProgress = Math.min(1, rawProgress / (1 - mobileHold))
-      if (!initialized) {
-        currentProgress = targetProgress
-        paint(currentProgress)
-        initialized = true
-      }
-      if (!frame) frame = requestAnimationFrame(animate)
+
+    const isHeroPinned = () => {
+      const rect = zone.getBoundingClientRect()
+      return rect.top <= 1 && rect.bottom >= window.innerHeight - 1
     }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+
+    const moveHorizontally = (amount: number) => {
+      if (amount > 0 && targetProgress >= 1 && currentProgress >= 0.995) return false
+      if (amount < 0 && targetProgress <= 0 && currentProgress <= 0.005) return false
+      targetProgress = Math.min(1, Math.max(0, targetProgress + amount))
+      if (!frame) frame = requestAnimationFrame(animate)
+      return true
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
+      const delta = event.deltaY * scale / (window.innerHeight * (mobileQuery.matches ? 1.15 : 0.9))
+      if (moveHorizontally(delta)) event.preventDefault()
+    }
+
+    const onTouchStart = (event: TouchEvent) => {
+      lastTouchY = event.touches[0]?.clientY ?? null
+    }
+    const onTouchMove = (event: TouchEvent) => {
+      const nextY = event.touches[0]?.clientY
+      if (lastTouchY === null || nextY === undefined || !isHeroPinned()) {
+        lastTouchY = nextY ?? null
+        return
+      }
+      const delta = (lastTouchY - nextY) / (window.innerHeight * 1.1)
+      lastTouchY = nextY
+      if (moveHorizontally(delta)) event.preventDefault()
+    }
+    const onTouchEnd = () => { lastTouchY = null }
+
+    paint(0)
+    window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
+    }
   }, [])
 
   useEffect(() => {
