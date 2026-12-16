@@ -126,9 +126,6 @@ function App() {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
     const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
-    let mobileFrame = 0
-    let mobileTarget = 0
-    let mobileCurrent = 0
     let desktopFrame = 0
     let desktopTarget = 0
     let desktopCurrent = 0
@@ -146,62 +143,47 @@ function App() {
       }
     }
 
-    // Keep the approved mobile scroll response unchanged.
-    const animateMobile = () => {
-      const difference = mobileTarget - mobileCurrent
-      const easing = reduceMotion.matches ? 1 : difference > 0 ? 5.00 : 0.085
-      mobileCurrent += difference * easing
-      if (Math.abs(difference) < 0.0005) mobileCurrent = mobileTarget
-      paint(mobileCurrent)
-      if (mobileCurrent !== mobileTarget) mobileFrame = requestAnimationFrame(animateMobile)
-      else mobileFrame = 0
-    }
-
-    const moveMobile = (amount: number) => {
-      if (amount > 0 && mobileTarget >= 1 && mobileCurrent >= 0.995) return false
-      if (amount < 0 && mobileTarget <= 0 && mobileCurrent <= 0.005) return false
-      mobileTarget = Math.min(1, Math.max(0, mobileTarget + amount))
-      if (!mobileFrame) mobileFrame = requestAnimationFrame(animateMobile)
-      return true
-    }
-
-    // Desktop: capture one complete wheel gesture, snap panels, then release
-    // the page only after the gesture has ended AND the transition has finished.
-    let desktopWheelLocked = false
-    let desktopWheelReleaseTimer = 0
+    // Both desktop and mobile use the same short, complete panel snap.
+    // A touch gesture is captured on its first vertical movement, not accumulated.
+    let gestureLocked = false
+    let mobileTouchActive = false
+    let gestureReleaseTimer = 0
     let rootOverflowBeforeLock = ''
     let bodyOverflowBeforeLock = ''
-    const desktopTransitionDuration = 520
-    const wheelQuietPeriod = 240
+    const transitionDuration = 520
+    const gestureQuietPeriod = 240
 
-    const lockDesktopPageScroll = () => {
-      if (desktopWheelLocked) return
-      desktopWheelLocked = true
+    const lockPageScroll = () => {
+      if (gestureLocked) return
+      gestureLocked = true
       rootOverflowBeforeLock = document.documentElement.style.overflowY
       bodyOverflowBeforeLock = document.body.style.overflowY
       document.documentElement.style.overflowY = 'hidden'
       document.body.style.overflowY = 'hidden'
     }
 
-    const unlockDesktopPageScroll = () => {
-      desktopWheelLocked = false
+    const unlockPageScroll = () => {
+      gestureLocked = false
       document.documentElement.style.overflowY = rootOverflowBeforeLock
       document.body.style.overflowY = bodyOverflowBeforeLock
     }
 
-    const scheduleDesktopUnlock = () => {
-      window.clearTimeout(desktopWheelReleaseTimer)
-      desktopWheelReleaseTimer = window.setTimeout(() => {
+    const scheduleGestureUnlock = () => {
+      window.clearTimeout(gestureReleaseTimer)
+      gestureReleaseTimer = window.setTimeout(() => {
+        // Keep mobile scroll captured for the entire finger gesture, even if
+        // the user pauses mid-swipe; release only after touchend and animation.
+        if (mobileTouchActive) return
         if (desktopFrame) {
-          scheduleDesktopUnlock()
+          scheduleGestureUnlock()
           return
         }
-        unlockDesktopPageScroll()
-      }, wheelQuietPeriod)
+        unlockPageScroll()
+      }, gestureQuietPeriod)
     }
 
     const animateDesktop = (timestamp: number) => {
-      const elapsed = Math.min(1, (timestamp - desktopStartTime) / desktopTransitionDuration)
+      const elapsed = Math.min(1, (timestamp - desktopStartTime) / transitionDuration)
       const eased = 1 - Math.pow(1 - elapsed, 3)
       desktopCurrent = desktopStartProgress + (desktopTarget - desktopStartProgress) * eased
       paint(desktopCurrent)
@@ -211,7 +193,7 @@ function App() {
         desktopCurrent = desktopTarget
         paint(desktopCurrent)
         desktopFrame = 0
-        if (desktopWheelLocked) scheduleDesktopUnlock()
+        if (gestureLocked) scheduleGestureUnlock()
       }
     }
 
@@ -234,6 +216,20 @@ function App() {
       return true
     }
 
+    const snapForDirection = (direction: number) => {
+      if (gestureLocked) {
+        scheduleGestureUnlock()
+        return true
+      }
+      const isAtHero = desktopCurrent <= 0.001 && desktopTarget <= 0.001
+      const isAtPostHero = desktopCurrent >= 0.999 && desktopTarget >= 0.999
+      if (!((direction > 0 && isAtHero) || (direction < 0 && isAtPostHero))) return false
+      lockPageScroll()
+      moveDesktop(direction)
+      scheduleGestureUnlock()
+      return true
+    }
+
     const isHeroPinned = () => {
       const rect = zone.getBoundingClientRect()
       return rect.top <= 1 && rect.bottom >= window.innerHeight - 1
@@ -241,53 +237,36 @@ function App() {
 
     const onWheel = (event: WheelEvent) => {
       if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.deltaY === 0) return
-
-      if (mobileQuery.matches) {
-        const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
-        const delta = event.deltaY * scale / (window.innerHeight * 1.15)
-        if (moveMobile(delta)) event.preventDefault()
-        return
-      }
-
       const direction = Math.sign(event.deltaY)
-      if (desktopWheelLocked) {
-        if (event.cancelable) event.preventDefault()
-        scheduleDesktopUnlock()
-        return
-      }
-
-      const isAtHero = desktopCurrent <= 0.001 && desktopTarget <= 0.001
-      const isAtPostHero = desktopCurrent >= 0.999 && desktopTarget >= 0.999
-      const shouldSnapToPostHero = direction > 0 && isAtHero
-      const shouldSnapToHero = direction < 0 && isAtPostHero
-
-      // At either completed endpoint, a fresh gesture in the outward direction
-      // belongs to the normal page scroll (collection or content above).
-      if (!shouldSnapToPostHero && !shouldSnapToHero) return
-
-      lockDesktopPageScroll()
-      if (event.cancelable) event.preventDefault()
-      moveDesktop(direction)
-      scheduleDesktopUnlock()
+      if (snapForDirection(direction) && event.cancelable) event.preventDefault()
     }
     const onTouchStart = (event: TouchEvent) => {
+      mobileTouchActive = mobileQuery.matches
       lastTouchY = event.touches[0]?.clientY ?? null
     }
     const onTouchMove = (event: TouchEvent) => {
       const nextY = event.touches[0]?.clientY
-      if (lastTouchY === null || nextY === undefined || !isHeroPinned()) {
+      if (lastTouchY === null || nextY === undefined) {
         lastTouchY = nextY ?? null
         return
       }
       const delta = lastTouchY - nextY
       lastTouchY = nextY
+      if (delta === 0 || !isHeroPinned()) return
+
       if (mobileQuery.matches) {
-        if (moveMobile(delta / (window.innerHeight * 1.1))) event.preventDefault()
-      } else if (delta !== 0 && moveDesktop(Math.sign(delta))) {
-        event.preventDefault()
+        // The first few pixels are enough: snap the entire panel and suppress
+        // native page scrolling until the animation and the touch gesture end.
+        if (snapForDirection(Math.sign(delta)) && event.cancelable) event.preventDefault()
+      } else if (moveDesktop(Math.sign(delta))) {
+        if (event.cancelable) event.preventDefault()
       }
     }
-    const onTouchEnd = () => { lastTouchY = null }
+    const onTouchEnd = () => {
+      lastTouchY = null
+      mobileTouchActive = false
+      if (gestureLocked) scheduleGestureUnlock()
+    }
 
     paint(0)
     window.addEventListener('wheel', onWheel, { passive: false })
@@ -296,10 +275,9 @@ function App() {
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     window.addEventListener('touchcancel', onTouchEnd, { passive: true })
     return () => {
-      cancelAnimationFrame(mobileFrame)
       cancelAnimationFrame(desktopFrame)
-      window.clearTimeout(desktopWheelReleaseTimer)
-      if (desktopWheelLocked) unlockDesktopPageScroll()
+      window.clearTimeout(gestureReleaseTimer)
+      if (gestureLocked) unlockPageScroll()
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
