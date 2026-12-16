@@ -137,7 +137,6 @@ function App() {
     let lastTouchY: number | null = null
 
     const paint = (progress: number) => {
-      if (progress >= 0.78) setNavbarVisible(true)
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
@@ -578,9 +577,7 @@ function App() {
           <a href="#coleccion">Colección</a><a href="#inspiracion">Detalles</a>
         </nav> : <label className="product-search nav-product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>}
         <div className="persistent-nav-actions">
-          {navbarSection === 'posthero' ? <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
-          </button> : <div className="category-menu-wrap">
+          {navbarSection === 'posthero' ? null : <div className="category-menu-wrap">
             <button className="nav-icon-button category-menu-trigger" type="button" aria-label="Mostrar categorías" aria-expanded={categoryMenuOpen} onClick={() => setCategoryMenuOpen((open) => !open)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
