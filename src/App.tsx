@@ -121,26 +121,45 @@ function App() {
   useEffect(() => {
     const zone = heroZoneRef.current
     const track = heroTrackRef.current
-    if (!zone || !track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (!zone || !track || reduceMotion.matches) return
+    const mobileQuery = window.matchMedia('(max-width: 700px)')
+    const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
+    const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
     let frame = 0
     let targetProgress = 0
     let currentProgress = 0
     let initialized = false
+    const paint = (progress: number) => {
+      track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
+      if (mobileQuery.matches && mainImage && postImage) {
+        const blend = Math.min(1, Math.max(0, (progress - 0.34) / 0.32))
+        const smoothBlend = blend * blend * (3 - 2 * blend)
+        mainImage.style.opacity = String(1 - smoothBlend)
+        postImage.style.opacity = String(smoothBlend)
+      } else {
+        if (mainImage) mainImage.style.opacity = ''
+        if (postImage) postImage.style.opacity = ''
+      }
+    }
     const animate = () => {
       const difference = targetProgress - currentProgress
       const easing = difference > 0 ? 0.28 : 0.095
       currentProgress += difference * easing
       if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
-      track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+      paint(currentProgress)
       if (currentProgress !== targetProgress) frame = requestAnimationFrame(animate)
       else frame = 0
     }
     const update = () => {
       const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
-      targetProgress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
+      // Leave a short pinned pause at the end of the post-hero before normal page scrolling resumes.
+      const mobileHold = mobileQuery.matches ? 0.15 : 0.10
+      const rawProgress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
+      targetProgress = Math.min(1, rawProgress / (1 - mobileHold))
       if (!initialized) {
         currentProgress = targetProgress
-        track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+        paint(currentProgress)
         initialized = true
       }
       if (!frame) frame = requestAnimationFrame(animate)

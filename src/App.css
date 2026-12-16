@@ -1732,7 +1732,7 @@ html { scroll-padding-top: 24px; }
  .nav-icon-button { width:32px; height:34px; }
 }
 @media(max-width:700px) {
- .hero-scroll-zone { height:200svh; }
+ .hero-scroll-zone { height:260svh; }
  .hero-stage { min-height:480px; }
  .hero-navbar { height:60px; padding-inline:12px; gap:0; }
  .hero-navbar .main-nav { gap:13px; }
@@ -1740,9 +1740,10 @@ html { scroll-padding-top: 24px; }
  .hero-nav-actions { gap:7px; margin-left:18px; }
  .nav-icon-button { width:29px; height:32px; }
  .nav-icon-button svg { width:18px; height:18px; }
- .post-hero-prompt { bottom:clamp(20px,4vh,38px); }
- .post-hero-prompt p { font-size:16px; }
- .post-hero-down { height:29px; margin-top:13px; }
+ .hero-panel-main .hero-panel-image,.hero-panel-post .hero-panel-image { will-change:opacity; }
+ .post-hero-prompt { z-index:2; top:66%; bottom:auto; padding:7px 13px 8px; border:1px solid rgba(64,53,28,.08); border-radius:999px; background:rgba(248,237,221,.82); transform:translateY(-50%); }
+ .post-hero-prompt p { font-size:11px; line-height:1.25; letter-spacing:.01em; }
+ .post-hero-down { height:19px; margin-top:7px; }
 }
 @media(prefers-reduced-motion:reduce) {
  .hero-scroll-zone { height:auto; }
