@@ -1893,3 +1893,59 @@ html { scroll-padding-top: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .persistent-navbar { transition: none; }
 }
+
+
+/* Refinements after visual review — restore charcoal, enforce left CTA, delay navbar takeover */
+.storefront {
+  --chocolate: #24221e;
+  --clay: #b77d69;
+  --line: rgba(36, 34, 30, .16);
+  --muted: #77736b;
+}
+.product-info { color: #24221e; }
+.product-add-link {
+  grid-column: 1 / -1 !important;
+  justify-self: start !important;
+  align-self: start;
+  display: inline-flex;
+  width: min(52%, 190px) !important;
+  min-width: 112px;
+  margin: 0 !important;
+  padding-inline: 12px;
+  border-radius: 8px;
+  justify-content: center;
+  text-align: center;
+}
+.product-add-link:hover {
+  border-color: #b77d69;
+  background: rgba(183, 125, 105, .88);
+  color: #fffaf5;
+}
+.product-add-link:active {
+  border-color: #b77d69;
+  background: rgba(183, 125, 105, .68);
+  color: #fffaf5;
+}
+.quick-add { border-radius: 8px; }
+.product-art, .product-card { border-radius: 10px; }
+.product-search, .filter-chip, .size-option, .product-gallery-arrows button,
+.gallery-arrow, .persistent-navbar .nav-icon-button { border-radius: 7px; }
+.product-modal, .product-modal-image, .product-modal-close, .product-modal-add,
+.drawer-backdrop .cart-drawer, .cart-thumb, .button, .checkout-button { border-radius: 10px; }
+.persistent-navbar {
+  border-radius: 11px;
+  transition: opacity .52s cubic-bezier(.22,.61,.36,1), transform .52s cubic-bezier(.22,.61,.36,1);
+}
+@media (max-width: 700px) {
+  .product-add-link {
+    width: min(58%, 170px) !important;
+    min-width: 104px;
+    margin-left: 0 !important;
+    border-radius: 8px;
+  }
+  .product-art, .product-card { border-radius: 9px; }
+  .persistent-navbar { border-radius: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .persistent-navbar { transition: none; }
+}

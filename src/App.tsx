@@ -137,7 +137,7 @@ function App() {
     let lastTouchY: number | null = null
 
     const paint = (progress: number) => {
-      setNavbarVisible(progress >= 0.78 || window.scrollY > window.innerHeight * 0.45)
+      if (progress >= 0.78) setNavbarVisible(true)
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
@@ -294,11 +294,16 @@ function App() {
     const collection = document.getElementById('coleccion')
     const details = document.getElementById('inspiracion')
     const syncNavbar = () => {
-      const scrollY = window.scrollY
-      setNavbarVisible(scrollY > window.innerHeight * 0.45 || scrollY > 0)
-      if (details && details.getBoundingClientRect().top <= 150) setNavbarSection('details')
-      else if (collection && collection.getBoundingClientRect().top <= window.innerHeight * 0.72) setNavbarSection('collection')
+      const collectionSearch = document.querySelector<HTMLElement>('.collection-toolbar .product-search')
+      const searchHasLeftViewport = collectionSearch ? collectionSearch.getBoundingClientRect().bottom <= 8 : false
+      const collectionStarted = collection ? collection.getBoundingClientRect().top <= 0 : false
+      const detailsStarted = details ? details.getBoundingClientRect().top <= 150 : false
+      if (detailsStarted) setNavbarSection('details')
+      else if (collectionStarted) setNavbarSection('collection')
       else setNavbarSection('posthero')
+      // In the collection, the floating navbar takes over only after the
+      // original search field has completely scrolled out of view.
+      setNavbarVisible(detailsStarted || (!collectionStarted && window.scrollY > window.innerHeight * 0.45) || (collectionStarted && searchHasLeftViewport))
     }
     syncNavbar()
     window.addEventListener('scroll', syncNavbar, { passive: true })
@@ -610,6 +615,7 @@ function App() {
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
           <div className="collection-toolbar">
+            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
             <div className="category-filters" role="group" aria-label="Filtrar por categoría">
               {availableCategories.map((category) => category === 'Todo' ? <button key={category} type="button" className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} onClick={() => { if (categoryPath) window.location.assign('/'); else setActiveCategory(category) }} aria-pressed={activeCategory === category}>{category}</button> : <a key={category} href={'/categoria/' + slugifyCategory(category) + '/'} className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} aria-current={activeCategory === category ? 'page' : undefined}>{category}</a>)}
             </div>
