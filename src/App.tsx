@@ -196,6 +196,30 @@ function App() {
   }, [categoryPath, productPath])
 
   useEffect(() => {
+    const bird = document.querySelector<HTMLElement>('.hero-bird')
+    const trailBird = document.querySelector<HTMLElement>('.flight-trail img')
+    if (!bird) return
+    let frame = 0
+    const updateFlight = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const progress = Math.min(1, Math.max(0, window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)))
+        const drift = Math.sin(progress * Math.PI * 5) * 13
+        bird.style.transform = `translate3d(${progress * 34 + drift}px, ${Math.sin(progress * Math.PI * 4) * 24 - progress * 18}px, 0) rotate(${-9 + Math.sin(progress * Math.PI * 3) * 7}deg)`
+        if (trailBird) trailBird.style.transform = `translate3d(${-progress * 70}px, ${Math.sin(progress * Math.PI * 4) * 12}px, 0) rotate(-12deg)`
+      })
+    }
+    updateFlight()
+    window.addEventListener('scroll', updateFlight, { passive: true })
+    window.addEventListener('resize', updateFlight)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', updateFlight)
+      window.removeEventListener('resize', updateFlight)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!cartOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setCartOpen(false)
