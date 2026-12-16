@@ -106,6 +106,9 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
   const [cartOpen, setCartOpen] = useState(false)
+  const [navbarVisible, setNavbarVisible] = useState(false)
+  const [navbarSection, setNavbarSection] = useState<'posthero' | 'collection' | 'details'>('posthero')
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
   const [selectedProductImages, setSelectedProductImages] = useState<Record<string, number>>({})
@@ -134,6 +137,7 @@ function App() {
     let lastTouchY: number | null = null
 
     const paint = (progress: number) => {
+      if (progress >= 0.78) setNavbarVisible(true)
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
@@ -283,6 +287,30 @@ function App() {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchEnd)
+    }
+  }, [])
+
+  useEffect(() => {
+    const collection = document.getElementById('coleccion')
+    const details = document.getElementById('inspiracion')
+    const syncNavbar = () => {
+      const collectionSearch = document.querySelector<HTMLElement>('.collection-toolbar .product-search')
+      const searchHasLeftViewport = collectionSearch ? collectionSearch.getBoundingClientRect().bottom <= 8 : false
+      const collectionStarted = collection ? collection.getBoundingClientRect().top <= 0 : false
+      const detailsStarted = details ? details.getBoundingClientRect().top <= 150 : false
+      if (detailsStarted) setNavbarSection('details')
+      else if (collectionStarted) setNavbarSection('collection')
+      else setNavbarSection('posthero')
+      // In the collection, the floating navbar takes over only after the
+      // original search field has completely scrolled out of view.
+      setNavbarVisible(detailsStarted || (!collectionStarted && window.scrollY > window.innerHeight * 0.45) || (collectionStarted && searchHasLeftViewport))
+    }
+    syncNavbar()
+    window.addEventListener('scroll', syncNavbar, { passive: true })
+    window.addEventListener('resize', syncNavbar)
+    return () => {
+      window.removeEventListener('scroll', syncNavbar)
+      window.removeEventListener('resize', syncNavbar)
     }
   }, [])
 
@@ -545,6 +573,24 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
+      <header className={`site-header persistent-navbar ${navbarVisible ? 'is-visible' : ''} nav-${navbarSection}`}>
+        {navbarSection === 'posthero' ? <nav className="persistent-nav-links" aria-label="Navegación principal">
+          <a href="#coleccion">Colección</a><a href="#inspiracion">Detalles</a>
+        </nav> : <label className="product-search nav-product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>}
+        <div className="persistent-nav-actions">
+          {navbarSection === 'posthero' ? <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
+          </button> : <div className="category-menu-wrap">
+            <button className="nav-icon-button category-menu-trigger" type="button" aria-label="Mostrar categorías" aria-expanded={categoryMenuOpen} onClick={() => setCategoryMenuOpen((open) => !open)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+            {categoryMenuOpen && <div className="category-menu" role="menu">{availableCategories.map((category) => <button key={category} type="button" role="menuitem" className={activeCategory === category ? 'active' : ''} onClick={() => { setActiveCategory(category); setCategoryMenuOpen(false); if (categoryPath) window.location.assign('/'); else document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }) }}>{category}</button>)}</div>}
+          </div>}
+          <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
+          </button>
+        </div>
+      </header>
       <main>
         <section className="hero-scroll-zone" id="inicio" ref={heroZoneRef} aria-label="Presentación LIBRE femme">
           <div className="hero-stage">
@@ -556,20 +602,6 @@ function App() {
                 </picture>
               </section>
               <section className="hero-panel hero-panel-post" aria-label="Descubre LIBRE femme">
-            <header className="site-header hero-navbar">
-              <nav className="main-nav" aria-label="Navegación principal">
-                <a href="#coleccion">Colección</a>
-                <a href="#inspiracion">Detalles</a>
-              </nav>
-              <div className="hero-nav-actions">
-                <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
-                </button>
-                <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
-                </button>
-              </div>
-            </header>
                 <picture className="hero-panel-image">
                   <source media="(max-width: 700px)" srcSet="/images/post-hero-mobile.webp"/>
                   <img src="/images/post-hero-escritorio.webp" alt="Identidad LIBRE femme: Sé quien quieras ser" decoding="async"/>
