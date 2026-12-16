@@ -170,6 +170,7 @@ function App() {
     let desktopWheelLocked = false
     let desktopWheelReleaseTimer = 0
     let rootOverflowBeforeLock = ''
+    let bodyOverflowBeforeLock = ''
     const desktopTransitionDuration = 520
     const wheelQuietPeriod = 240
 
@@ -177,12 +178,15 @@ function App() {
       if (desktopWheelLocked) return
       desktopWheelLocked = true
       rootOverflowBeforeLock = document.documentElement.style.overflowY
+      bodyOverflowBeforeLock = document.body.style.overflowY
       document.documentElement.style.overflowY = 'hidden'
+      document.body.style.overflowY = 'hidden'
     }
 
     const unlockDesktopPageScroll = () => {
       desktopWheelLocked = false
       document.documentElement.style.overflowY = rootOverflowBeforeLock
+      document.body.style.overflowY = bodyOverflowBeforeLock
     }
 
     const scheduleDesktopUnlock = () => {
