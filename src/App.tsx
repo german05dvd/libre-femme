@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import './editorial.css'
 import seoContent from '../content/seo-pages.json'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
@@ -196,6 +197,30 @@ function App() {
   }, [categoryPath, productPath])
 
   useEffect(() => {
+    const bird = document.querySelector<HTMLElement>('.hero-bird')
+    const trailBird = document.querySelector<HTMLElement>('.flight-trail img')
+    if (!bird) return
+    let frame = 0
+    const updateFlight = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const progress = Math.min(1, Math.max(0, window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)))
+        const drift = Math.sin(progress * Math.PI * 5) * 13
+        bird.style.transform = `translate3d(${progress * 34 + drift}px, ${Math.sin(progress * Math.PI * 4) * 24 - progress * 18}px, 0) rotate(${-9 + Math.sin(progress * Math.PI * 3) * 7}deg)`
+        if (trailBird) trailBird.style.transform = `translate3d(${-progress * 70}px, ${Math.sin(progress * Math.PI * 4) * 12}px, 0) rotate(-12deg)`
+      })
+    }
+    updateFlight()
+    window.addEventListener('scroll', updateFlight, { passive: true })
+    window.addEventListener('resize', updateFlight)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', updateFlight)
+      window.removeEventListener('resize', updateFlight)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!cartOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setCartOpen(false)
@@ -375,37 +400,46 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
-      <div className="announcement">Una forma más libre de vestir <span>✳</span> Piezas elegidas para ti</div>
-      <header className="site-header">
+      <header className={mobileMenuOpen ? 'site-header editorial-header menu-open' : 'site-header editorial-header'}>
         <button className="mobile-menu-button" type="button" aria-label="Abrir menú" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? 'Cerrar' : 'Menú'}</button>
-        <a className="wordmark" href="#inicio" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
-        <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
+        <nav className="main-nav" aria-label="Navegación principal">
           <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
-          <a href="/#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
+          <a href="#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
+          <a href="#historia" onClick={() => setMobileMenuOpen(false)}>Nuestra esencia</a>
         </nav>
-        <button className="cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} artículos`}>Bolsa <span className="cart-count">{cartCount}</span></button>
+        <button className="search-trigger" type="button" aria-label="Buscar prendas" onClick={() => document.getElementById('buscar-prendas')?.focus()}>⌕</button>
+        <button className="cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} artículos`}>♧ <span className="cart-count">{cartCount}</span></button>
       </header>
 
       <main>
         <section className="hero-section hero-editorial" id="inicio">
           <div className="hero-copy">
-            <p className="eyebrow"><span className="eyebrow-line" /> LIBRE FEMME · VESTIR CON LIBERTAD</p>
-            <h1 className="hero-headline">Viste a tu manera.<span className="hero-headline-accent"> Sin límites.</span></h1>
-            <p className="hero-description">Prendas que hablan de ti. Texturas, formas y detalles elegidos para acompañarte a tu manera.</p>
-            <a className="hero-discover" href="#coleccion">EXPLORAR PRENDAS <span aria-hidden="true">↗</span></a>
-            <div className="hero-edition"><span>01 — 26</span><span>UNA EXPRESIÓN PROPIA</span></div>
+            <p className="eyebrow">SELECCIÓN LIBRE</p>
+            <h1 className="hero-headline">LIBRE<span className="hero-headline-accent"> FEMME</span></h1>
+            <p className="hero-description">Sé quien quieras ser.</p>
+            <a className="hero-discover" href="#posthero">Descubre la colección <span aria-hidden="true">→</span></a>
           </div>
-          <div className="hero-gallery" aria-label="Inspiración editorial LIBRE femme">
-            <figure className="hero-photo hero-photo-main"><img src="/images/hero-main.webp" alt="Modelo con vestido oliva, inspiración editorial de LIBRE femme" width="750" height="1000" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('photo-fallback') }} /><span className="photo-label">LIBRE FEMME / EDITORIAL</span></figure>
-            <figure className="hero-photo hero-photo-detail"><img src="/images/hero-detail.webp" alt="Identidad visual LIBRE femme en tonos arena y chocolate" width="800" height="756" decoding="async" /><span className="photo-detail-index">FORMA · TEXTURA · ACTITUD</span></figure>
-            <span className="gallery-stamp">VISTE<br /><em>tu esencia</em></span>
+          <div className="hero-gallery" aria-label="Campaña editorial LIBRE femme">
+            <figure className="hero-photo hero-photo-main"><picture><source media="(max-width: 700px)" srcSet="/images/hero-movil.webp" /><img src="/images/hero-escritorio.webp" alt="Campaña Libre Femme: perchero de prendas naturales en un jardín bañado por el sol" width="2816" height="1584" fetchPriority="high" decoding="async" /></picture></figure>
           </div>
+          <div className="hero-floral hero-floral-left" aria-hidden="true"><img src="/images/flower.webp" alt="" width="420" height="420" /></div>
+          <div className="hero-bird" aria-hidden="true"><img src="/images/hummingbird.png" alt="" width="110" height="110" /></div>
+          <a className="hero-side-scroll" href="#posthero" aria-label="Desplazarse a la siguiente sección">→</a>
         </section>
+        <section className="posthero-rail" id="posthero" aria-label="Universo Libre Femme">
+          <div className="posthero-track">
+            <article className="posthero-panel posthero-panel-copy"><span className="eyebrow">01 · LIBRE FEMME</span><h2>Ropa con intención,<br/><em>para una mujer libre.</em></h2><p>Texturas, formas y detalles elegidos para acompañarte a tu manera.</p><a href="#coleccion">Explorar la colección ↗</a></article>
+            <article className="posthero-panel posthero-panel-image"><img src="/images/editorial.webp" alt="Fotografía editorial de Libre Femme en un entorno botánico" loading="lazy" width="2496" height="1664"/><span>FORMA · TEXTURA · ACTITUD</span></article>
+            <article className="posthero-panel posthero-panel-copy"><span className="eyebrow">02 · TU ESTILO</span><h2>Elige lo que<br/><em>habla de ti.</em></h2><p>Piezas versátiles para crear una expresión propia, sin reglas.</p><a href="#inspiracion">Conoce nuestra esencia ↗</a></article>
+          </div>
+          <span className="posthero-hint">DESLIZA PARA DESCUBRIR <b>→</b></span>
+        </section>
+        <div className="flight-trail" aria-hidden="true"><svg viewBox="0 0 1200 220" preserveAspectRatio="none"><path d="M-20 150 C180 20 290 210 470 120 S760 30 900 112 S1080 180 1220 54" /></svg><img src="/images/hummingbird.png" alt="" loading="lazy" /></div>
 
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
           <div className="collection-toolbar">
-            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
+            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} id="buscar-prendas" placeholder="Buscar una prenda…" /></label>
             <div className="category-filters" role="group" aria-label="Filtrar por categoría">
               {availableCategories.map((category) => category === 'Todo' ? <button key={category} type="button" className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} onClick={() => { if (categoryPath) window.location.assign('/'); else setActiveCategory(category) }} aria-pressed={activeCategory === category}>{category}</button> : <a key={category} href={'/categoria/' + slugifyCategory(category) + '/'} className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} aria-current={activeCategory === category ? 'page' : undefined}>{category}</a>)}
             </div>
@@ -456,8 +490,14 @@ function App() {
           <div className="seo-guides-grid">{seoContent.pages.filter((page) => page.kind === 'article').map((page) => <article className="seo-guide-card" key={page.slug}><p className="eyebrow">GUÍA DE ESTILO</p><h3><a href={'/' + page.path + '/'}>{page.h1}</a></h3><p>{page.description}</p><a className="seo-guide-link" href={'/' + page.path + '/'}>Leer guía ↗</a></article>)}</div>
           <a className="seo-how-to-buy" href="/guia/como-comprar-en-libre-femme/">Cómo comprar en LIBRE femme ↗</a>
         </section>
-
-
+        <section className="brand-story-section" id="historia">
+          <div className="brand-story-flower" aria-hidden="true"><img src="/images/flower2.webp" alt="" width="360" height="360" loading="lazy" /></div>
+          <p className="eyebrow">LIBRE FEMME · SÉ QUIEN QUIERAS SER</p>
+          <h2>La libertad también<br/><em>se viste.</em></h2>
+          <p>Creemos en prendas que acompañan tu personalidad. Descubre, combina y elige sin dejar de ser tú.</p>
+          <a href="#coleccion">Encuentra tu próxima pieza ↗</a>
+        </section>
+        <footer className="store-footer"><a className="footer-wordmark" href="#inicio">LIBRE <span>FEMME</span></a><p>Ropa con intención, para una mujer libre.</p><a href="#coleccion">Colección</a><a href="#inspiracion">Detalles</a><small>© {new Date().getFullYear()} LIBRE FEMME</small></footer>
       </main>
 
 
@@ -517,7 +557,7 @@ function App() {
       {cartOpen && <div className="drawer-backdrop" role="presentation" onClick={() => setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" onClick={(event) => event.stopPropagation()}>
         <div className="drawer-heading"><div><p className="eyebrow">TU SELECCIÓN</p><h2 id="cart-title">Tu bolsa <span>({cartCount})</span></h2></div><button className="close-drawer" type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar bolsa">×</button></div>
         {cartItems.length === 0 ? <div className="empty-cart"><span>✳</span><h3>Tu bolsa está esperando.</h3><p>Explora la colección y añade las piezas que más conecten contigo.</p><button className="button button-dark" type="button" onClick={() => { setCartOpen(false); document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }) }}>Ver colección</button></div> : <>
-          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => <div className="cart-line" key={key}><div className="cart-thumb product-art-cream"><div className="garment-shape" aria-hidden="true"><span /></div></div><div className="cart-line-info"><h3>{product.name}</h3><span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span><div className="quantity-control"><button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Añadir una unidad de ${product.name}`} onClick={() => changeQuantity(key, 1)}>+</button></div></div><strong>{formatPrice(variant.sale_price * quantity)}</strong></div>)}</div>
+          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => <div className="cart-line" key={key}><div className="cart-thumb">{product.images[0] ? <img src={product.images[0].url} alt="" loading="lazy"/> : <div className="garment-shape" aria-hidden="true"><span /></div>}</div><div className="cart-line-info"><h3>{product.name}</h3><span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span><div className="quantity-control"><button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Añadir una unidad de ${product.name}`} onClick={() => changeQuantity(key, 1)}>+</button></div></div><strong>{formatPrice(variant.sale_price * quantity)}</strong></div>)}</div>
           <div className="cart-summary"><div><span>Subtotal estimado</span><strong>{formatPrice(cartTotal)} USD</strong></div><p>La disponibilidad, entrega y total final se confirman por WhatsApp. Este envío no reserva existencias.</p><a className="button button-dark checkout-button" href={whatsappUrl} target="_blank" rel="noreferrer">Solicitar pedido por WhatsApp <span aria-hidden="true">↗</span></a></div>
         </>}
       </aside></div>}
