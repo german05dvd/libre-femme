@@ -1759,3 +1759,137 @@ html { scroll-padding-top: 24px; }
  .hero-horizontal-track { display:block; width:100%; transform:none!important; }
  .hero-panel { width:100%; height:100svh; }
 }
+
+
+/* LIBRE femme — botanical catalog refresh and persistent adaptive navigation */
+.storefront {
+  --chocolate: #3d4635;
+  --clay: #b77d69;
+  --ivory: #f7f5ed;
+  --cream: #eeece2;
+  --line: rgba(70, 78, 57, .17);
+  --muted: #777b6c;
+  background: #f7f5ed;
+}
+.collection-section {
+  position: relative;
+  isolation: isolate;
+  background-color: #f7f5ed;
+  background-image: url('/images/background-desktop.webp');
+  background-position: center top;
+  background-repeat: repeat-y;
+  background-size: 100% auto;
+}
+.persistent-navbar {
+  position: fixed !important;
+  z-index: 35;
+  top: 14px;
+  left: 50%;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  width: min(calc(100% - 64px), 1240px);
+  height: 64px !important;
+  margin: 0 !important;
+  padding: 0 18px 0 22px !important;
+  border: 1px solid rgba(61, 70, 53, .09) !important;
+  border-radius: 10px;
+  background: rgba(255, 255, 252, .96) !important;
+  box-shadow: 0 8px 28px rgba(55, 59, 43, .08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+  transition: opacity .28s ease, transform .28s ease;
+}
+.persistent-navbar.is-visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.persistent-nav-links { display: flex; align-items: center; gap: 28px; }
+.persistent-nav-links a { color: var(--chocolate); font-size: 10px; letter-spacing: .13em; text-decoration: none; text-transform: uppercase; }
+.persistent-nav-links a:hover { color: var(--clay); }
+.nav-product-search { flex: 0 1 390px; width: min(44vw, 390px); max-width: 390px; min-height: 39px; margin: 0; }
+.persistent-nav-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.persistent-navbar .nav-icon-button { width: 38px; height: 38px; color: var(--chocolate); border-radius: 7px; transition: background .18s ease, color .18s ease; }
+.persistent-navbar .nav-icon-button:hover { background: rgba(183, 125, 105, .10); color: var(--clay); }
+.persistent-navbar .nav-icon-button svg { width: 20px; height: 20px; }
+.persistent-navbar .nav-cart-trigger .cart-count { background: var(--clay); color: #fffaf5; }
+.category-menu-wrap { position: relative; }
+.category-menu { position: absolute; top: calc(100% + 13px); right: -8px; display: grid; min-width: 190px; max-height: min(65vh, 420px); overflow: auto; padding: 8px; border: 1px solid rgba(61,70,53,.1); border-radius: 9px; background: #fffefa; box-shadow: 0 14px 36px rgba(42,46,34,.14); }
+.category-menu button { padding: 10px 12px; border: 0; border-radius: 5px; background: transparent; color: var(--chocolate); text-align: left; font-size: 11px; cursor: pointer; }
+.category-menu button:hover, .category-menu button.active { background: rgba(183,125,105,.12); color: #9f6958; }
+.collection-toolbar { justify-content: flex-end; }
+.category-filters { display: none; }
+.product-count { margin-left: 8px; }
+.product-art { border-radius: 8px; }
+.product-card { border-radius: 8px; }
+.product-info h3, .cart-line-info h3 { color: var(--chocolate); }
+.product-search { border-radius: 7px; }
+.filter-chip, .size-option, .product-gallery-arrows button, .gallery-arrow { border-radius: 5px; }
+.quick-add {
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+  width: min(52%, 190px);
+  min-height: 39px;
+  border: 1px solid rgba(183,125,105,.32);
+  border-radius: 6px;
+  background: rgba(255,253,249,.94);
+  color: var(--chocolate);
+}
+.product-add-link {
+  grid-column: auto;
+  justify-content: center;
+  width: min(52%, 190px);
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #b77d69;
+  border-radius: 6px;
+  background: #b77d69;
+  color: #fffaf5;
+  font-size: 10px;
+  letter-spacing: .02em;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.product-add-link:hover { border-color: #b77d69; background: rgba(183,125,105,.88); color: #fffaf5; }
+.product-add-link:active { background: rgba(183,125,105,.68); box-shadow: inset 0 1px 3px rgba(55,35,27,.12); }
+.product-add-link span { display: none; }
+.product-modal, .product-modal-image, .product-modal-close, .product-modal-add,
+.drawer-backdrop .cart-drawer, .cart-thumb, .button, .checkout-button { border-radius: 9px; }
+.product-modal-add, .button-dark { background: var(--clay); border-color: var(--clay); color: #fffaf5; }
+.product-modal-add:hover, .button-dark:hover { background: rgba(183,125,105,.88); border-color: var(--clay); }
+.product-modal-add:active, .button-dark:active { background: rgba(183,125,105,.68); }
+.product-modal-backdrop { padding: 18px; }
+.product-modal { overflow: hidden; }
+.product-gallery-thumbnails button, .product-gallery-controls, .product-gallery-controls button { border-radius: 6px; }
+.product-options { border-color: rgba(61,70,53,.15); }
+.size-option:hover, .size-option.selected { border-color: var(--chocolate); background: var(--chocolate); }
+.color-swatch.selected { box-shadow: 0 0 0 1px var(--chocolate), 0 0 0 3px #f7f5ed, 0 0 0 4px var(--chocolate); }
+@media (max-width: 700px) {
+  .collection-section {
+    background-image: url('/images/background-mobile.webp');
+    background-position: center top;
+    background-repeat: repeat-y;
+    background-size: 100% auto;
+  }
+  .persistent-navbar {
+    top: 8px;
+    width: calc(100% - 20px);
+    height: 56px !important;
+    padding: 0 10px 0 12px !important;
+    border-radius: 9px;
+  }
+  .persistent-nav-links { gap: 14px; }
+  .persistent-nav-links a { font-size: 8px; letter-spacing: .08em; }
+  .nav-product-search { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; min-height: 36px; }
+  .nav-product-search input { min-width: 0; font-size: 11px; }
+  .persistent-nav-actions { gap: 5px; }
+  .persistent-navbar .nav-icon-button { width: 32px; height: 34px; }
+  .persistent-navbar .nav-icon-button svg { width: 18px; height: 18px; }
+  .category-menu { right: -45px; min-width: 174px; }
+  .product-add-link { width: min(58%, 170px); min-height: 37px; font-size: 9px; }
+  .quick-add { width: min(58%, 170px); min-height: 35px; font-size: 9px; }
+  .product-art { border-radius: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .persistent-navbar { transition: none; }
+}
