@@ -146,6 +146,7 @@ function App() {
     // Both desktop and mobile use the same short, complete panel snap.
     // A touch gesture is captured on its first vertical movement, not accumulated.
     let gestureLocked = false
+    let mobileTouchActive = false
     let gestureReleaseTimer = 0
     let rootOverflowBeforeLock = ''
     let bodyOverflowBeforeLock = ''
@@ -170,6 +171,9 @@ function App() {
     const scheduleGestureUnlock = () => {
       window.clearTimeout(gestureReleaseTimer)
       gestureReleaseTimer = window.setTimeout(() => {
+        // Keep mobile scroll captured for the entire finger gesture, even if
+        // the user pauses mid-swipe; release only after touchend and animation.
+        if (mobileTouchActive) return
         if (desktopFrame) {
           scheduleGestureUnlock()
           return
@@ -237,6 +241,7 @@ function App() {
       if (snapForDirection(direction) && event.cancelable) event.preventDefault()
     }
     const onTouchStart = (event: TouchEvent) => {
+      mobileTouchActive = mobileQuery.matches
       lastTouchY = event.touches[0]?.clientY ?? null
     }
     const onTouchMove = (event: TouchEvent) => {
@@ -259,6 +264,7 @@ function App() {
     }
     const onTouchEnd = () => {
       lastTouchY = null
+      mobileTouchActive = false
       if (gestureLocked) scheduleGestureUnlock()
     }
 
