@@ -122,36 +122,39 @@ function App() {
     const zone = heroZoneRef.current
     const track = heroTrackRef.current
     if (!zone || !track) return
-    const mobileQuery = window.matchMedia('(max-width: 700px)')
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
     const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
     let frame = 0
     let targetProgress = 0
     let currentProgress = 0
+    let animationStartTime = 0
+    let animationStartProgress = 0
     let lastTouchY: number | null = null
+    const transitionDuration = 680
 
     const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
-      if (mobileQuery.matches && mainImage && postImage) {
+      if (mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
         const smoothBlend = blend * blend * (3 - 2 * blend)
         mainImage.style.opacity = String(1 - smoothBlend)
         postImage.style.opacity = String(smoothBlend)
-      } else {
-        if (mainImage) mainImage.style.opacity = ''
-        if (postImage) postImage.style.opacity = ''
       }
     }
 
-    const animate = () => {
-      const difference = targetProgress - currentProgress
-      const easing = reduceMotion.matches ? 1 : difference > 0 ? 5.00 : 0.085
-      currentProgress += difference * easing
-      if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
+    const animate = (timestamp: number) => {
+      const elapsed = Math.min(1, (timestamp - animationStartTime) / transitionDuration)
+      const eased = 1 - Math.pow(1 - elapsed, 3)
+      currentProgress = animationStartProgress + (targetProgress - animationStartProgress) * eased
       paint(currentProgress)
-      if (currentProgress !== targetProgress) frame = requestAnimationFrame(animate)
-      else frame = 0
+      if (elapsed < 1) {
+        frame = requestAnimationFrame(animate)
+      } else {
+        currentProgress = targetProgress
+        paint(currentProgress)
+        frame = 0
+      }
     }
 
     const isHeroPinned = () => {
@@ -159,19 +162,30 @@ function App() {
       return rect.top <= 1 && rect.bottom >= window.innerHeight - 1
     }
 
-    const moveHorizontally = (amount: number) => {
-      if (amount > 0 && targetProgress >= 1 && currentProgress >= 0.995) return false
-      if (amount < 0 && targetProgress <= 0 && currentProgress <= 0.005) return false
-      targetProgress = Math.min(1, Math.max(0, targetProgress + amount))
+    const moveHorizontally = (direction: number) => {
+      const nextProgress = direction > 0 ? 1 : 0
+      if (nextProgress === targetProgress) return frame !== 0
+      if ((nextProgress === 1 && currentProgress >= 0.999) || (nextProgress === 0 && currentProgress <= 0.001)) {
+        targetProgress = nextProgress
+        return false
+      }
+
+      targetProgress = nextProgress
+      if (reduceMotion.matches) {
+        currentProgress = targetProgress
+        paint(currentProgress)
+        return true
+      }
+
+      animationStartProgress = currentProgress
+      animationStartTime = performance.now()
       if (!frame) frame = requestAnimationFrame(animate)
       return true
     }
 
     const onWheel = (event: WheelEvent) => {
-      if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return
-      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
-      const delta = event.deltaY * scale / (window.innerHeight * (mobileQuery.matches ? 1.15 : 0.9))
-      if (moveHorizontally(delta)) event.preventDefault()
+      if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.deltaY === 0) return
+      if (moveHorizontally(Math.sign(event.deltaY))) event.preventDefault()
     }
 
     const onTouchStart = (event: TouchEvent) => {
@@ -183,9 +197,9 @@ function App() {
         lastTouchY = nextY ?? null
         return
       }
-      const delta = (lastTouchY - nextY) / (window.innerHeight * 1.1)
+      const delta = lastTouchY - nextY
       lastTouchY = nextY
-      if (moveHorizontally(delta)) event.preventDefault()
+      if (delta !== 0 && moveHorizontally(Math.sign(delta))) event.preventDefault()
     }
     const onTouchEnd = () => { lastTouchY = null }
 
