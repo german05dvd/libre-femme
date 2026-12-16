@@ -1704,12 +1704,12 @@ html { scroll-padding-top: 24px; }
 
 /* LIBRE femme — horizontal two-image campaign hero */
 .storefront { overflow: clip; background: var(--ivory); }
-.hero-scroll-zone { position:relative; height:200svh; background:#f8eddd; }
-.hero-stage { position:sticky; top:0; width:100%; height:100svh; min-height:520px; overflow:hidden; background:#f8eddd; }
-.hero-navbar { position:absolute; z-index:10; top:0; left:0; display:flex; align-items:center; justify-content:flex-start; gap:0; width:100%; max-width:none; height:76px; margin:0; padding:0 clamp(22px,5.5vw,88px); border:0!important; border-bottom:0!important; box-shadow:none!important; outline:0; background:transparent!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
-.hero-navbar .main-nav { position:static; display:flex; flex:0 0 auto; align-items:center; justify-content:flex-start; gap:clamp(22px,3vw,42px); margin:0; padding:0; border:0; background:transparent!important; }
+.hero-scroll-zone { position:relative; height:100svh; background:#f8eddd; overscroll-behavior:contain; touch-action:pan-y; }
+.hero-stage { position:relative; top:auto; width:100%; height:100svh; min-height:520px; overflow:hidden; background:#f8eddd; }
+.hero-navbar { position:absolute; z-index:10; top:0; left:0; display:flex; align-items:center; justify-content:center; gap:0; width:100%; max-width:none; height:76px; margin:0; padding:0 clamp(22px,5.5vw,88px); border:0!important; border-bottom:0!important; box-shadow:none!important; outline:0; background:transparent!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
+.hero-navbar .main-nav { position:static; display:flex; flex:0 0 auto; align-items:center; justify-content:center; gap:clamp(22px,3vw,42px); margin:0; padding:0; border:0; background:transparent!important; }
 .hero-navbar .main-nav a { color:#40351c; font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
-.hero-nav-actions { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-start; gap:clamp(14px,1.8vw,22px); margin:0 0 0 clamp(30px,4vw,58px); }
+.hero-nav-actions { display:flex; flex:0 0 auto; align-items:center; justify-content:center; gap:clamp(14px,1.8vw,22px); margin:0 0 0 clamp(30px,4vw,58px); }
 .nav-icon-button { position:relative; display:grid; width:38px; height:38px; place-items:center; padding:0; border:0; background:transparent; color:#40351c; cursor:pointer; }
 .nav-icon-button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.35; stroke-linecap:round; stroke-linejoin:round; }
 .nav-cart-trigger .cart-count { position:absolute; top:-1px; right:-5px; width:15px; height:15px; border:0; background:#a87862; color:#fffaf4; font-size:8px; }
@@ -1732,18 +1732,18 @@ html { scroll-padding-top: 24px; }
  .nav-icon-button { width:32px; height:34px; }
 }
 @media(max-width:700px) {
- .hero-scroll-zone { height:260svh; }
- .hero-stage { min-height:480px; }
- .hero-navbar { height:60px; padding-inline:12px; gap:0; }
+ .hero-scroll-zone { height:100svh; }
+ .hero-stage { height:100svh; min-height:480px; }
+ .hero-navbar { height:60px; padding-inline:12px; gap:0; justify-content:center; }
  .hero-navbar .main-nav { gap:13px; }
  .hero-navbar .main-nav a { font-size:8px; letter-spacing:.09em; }
- .hero-nav-actions { gap:7px; margin-left:18px; }
+ .hero-nav-actions { gap:7px; margin-left:22px; }
  .nav-icon-button { width:29px; height:32px; }
  .nav-icon-button svg { width:18px; height:18px; }
  .hero-panel-main .hero-panel-image,.hero-panel-post .hero-panel-image { will-change:opacity; }
- .post-hero-prompt { z-index:2; top:66%; bottom:auto; padding:7px 13px 8px; border:1px solid rgba(64,53,28,.08); border-radius:999px; background:rgba(248,237,221,.82); transform:translateY(-50%); }
- .post-hero-prompt p { font-size:11px; line-height:1.25; letter-spacing:.01em; }
- .post-hero-down { height:19px; margin-top:7px; }
+ .post-hero-prompt { z-index:2; right:0; bottom:clamp(24px,4.5vh,42px); left:0; top:auto; padding:0; transform:none; }
+ .post-hero-prompt p { display:inline-block; padding:5px 10px 6px; border:1px solid rgba(64,53,28,.10); border-radius:999px; background:rgba(248,237,221,.72); box-shadow:0 2px 10px rgba(64,53,28,.045); font-size:10px; line-height:1.2; letter-spacing:.005em; }
+ .post-hero-down { height:18px; margin-top:7px; }
 }
 @media(prefers-reduced-motion:reduce) {
  .hero-scroll-zone { height:auto; }
