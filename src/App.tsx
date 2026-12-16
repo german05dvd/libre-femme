@@ -423,7 +423,7 @@ function App() {
             <figure className="hero-photo hero-photo-main"><picture><source media="(max-width: 700px)" srcSet="/images/hero-movil.webp" /><img src="/images/hero-escritorio.webp" alt="Campaña Libre Femme: perchero de prendas naturales en un jardín bañado por el sol" width="2816" height="1584" fetchPriority="high" decoding="async" /></picture></figure>
           </div>
           <div className="hero-floral hero-floral-left" aria-hidden="true"><img src="/images/flower.webp" alt="" width="420" height="420" /></div>
-          <div className="hero-bird" aria-hidden="true"><img src="/images/hummingbird.webp" alt="" width="110" height="110" /></div>
+          <div className="hero-bird" aria-hidden="true"><img src="/images/hummingbird.png" alt="" width="110" height="110" /></div>
           <a className="hero-side-scroll" href="#posthero" aria-label="Desplazarse a la siguiente sección">→</a>
         </section>
         <section className="posthero-rail" id="posthero" aria-label="Universo Libre Femme">
@@ -434,7 +434,7 @@ function App() {
           </div>
           <span className="posthero-hint">DESLIZA PARA DESCUBRIR <b>→</b></span>
         </section>
-        <div className="flight-trail" aria-hidden="true"><svg viewBox="0 0 1200 220" preserveAspectRatio="none"><path d="M-20 150 C180 20 290 210 470 120 S760 30 900 112 S1080 180 1220 54" /></svg><img src="/images/hummingbird.webp" alt="" loading="lazy" /></div>
+        <div className="flight-trail" aria-hidden="true"><svg viewBox="0 0 1200 220" preserveAspectRatio="none"><path d="M-20 150 C180 20 290 210 470 120 S760 30 900 112 S1080 180 1220 54" /></svg><img src="/images/hummingbird.png" alt="" loading="lazy" /></div>
 
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
