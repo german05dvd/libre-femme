@@ -138,6 +138,11 @@ function App() {
         const smoothBlend = blend * blend * (3 - 2 * blend)
         mainImage.style.opacity = String(1 - smoothBlend)
         postImage.style.opacity = String(smoothBlend)
+      } else if (!mobileQuery.matches && mainImage && postImage) {
+        const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
+        const smoothBlend = blend * blend * (3 - 2 * blend)
+        mainImage.style.opacity = String(1 - smoothBlend)
+        postImage.style.opacity = String(smoothBlend)
       } else {
         if (mainImage) mainImage.style.opacity = ''
         if (postImage) postImage.style.opacity = ''
