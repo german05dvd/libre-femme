@@ -114,7 +114,29 @@ function App() {
   const [catalogError, setCatalogError] = useState('')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const galleryTouchStart = useRef<number | null>(null)
+  const heroZoneRef = useRef<HTMLElement | null>(null)
+  const heroTrackRef = useRef<HTMLDivElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const productReturnPath = useRef('/')
+
+  useEffect(() => {
+    const zone = heroZoneRef.current
+    const track = heroTrackRef.current
+    if (!zone || !track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let frame = 0
+    const update = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
+        const progress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
+        track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
+      })
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -375,37 +397,46 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
-      <div className="announcement">Una forma más libre de vestir <span>✳</span> Piezas elegidas para ti</div>
-      <header className="site-header">
-        <button className="mobile-menu-button" type="button" aria-label="Abrir menú" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? 'Cerrar' : 'Menú'}</button>
-        <a className="wordmark" href="#inicio" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
-        <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
-          <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
-          <a href="/#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
-        </nav>
-        <button className="cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} artículos`}>Bolsa <span className="cart-count">{cartCount}</span></button>
-      </header>
-
       <main>
-        <section className="hero-section hero-editorial" id="inicio">
-          <div className="hero-copy">
-            <p className="eyebrow"><span className="eyebrow-line" /> LIBRE FEMME · VESTIR CON LIBERTAD</p>
-            <h1 className="hero-headline">Viste a tu manera.<span className="hero-headline-accent"> Sin límites.</span></h1>
-            <p className="hero-description">Prendas que hablan de ti. Texturas, formas y detalles elegidos para acompañarte a tu manera.</p>
-            <a className="hero-discover" href="#coleccion">EXPLORAR PRENDAS <span aria-hidden="true">↗</span></a>
-            <div className="hero-edition"><span>01 — 26</span><span>UNA EXPRESIÓN PROPIA</span></div>
-          </div>
-          <div className="hero-gallery" aria-label="Inspiración editorial LIBRE femme">
-            <figure className="hero-photo hero-photo-main"><img src="/images/hero-main.webp" alt="Modelo con vestido oliva, inspiración editorial de LIBRE femme" width="750" height="1000" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('photo-fallback') }} /><span className="photo-label">LIBRE FEMME / EDITORIAL</span></figure>
-            <figure className="hero-photo hero-photo-detail"><img src="/images/hero-detail.webp" alt="Identidad visual LIBRE femme en tonos arena y chocolate" width="800" height="756" decoding="async" /><span className="photo-detail-index">FORMA · TEXTURA · ACTITUD</span></figure>
-            <span className="gallery-stamp">VISTE<br /><em>tu esencia</em></span>
+        <section className="hero-scroll-zone" id="inicio" ref={heroZoneRef} aria-label="Presentación LIBRE femme">
+          <div className="hero-stage">
+            <header className="site-header hero-navbar">
+              <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}><span className="nav-menu-glyph" /></button>
+              <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
+                <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
+                <a href="#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
+              </nav>
+              <div className="hero-nav-actions">
+                <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { setMobileMenuOpen(false); document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
+                </button>
+                <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
+                </button>
+              </div>
+            </header>
+            <div className="hero-horizontal-track" ref={heroTrackRef}>
+              <section className="hero-panel hero-panel-main" aria-label="Ropa con intención, para una mujer libre">
+                <picture className="hero-panel-image">
+                  <source media="(max-width: 700px)" srcSet="/images/hero-mobile.webp"/>
+                  <img src="/images/hero-escritorio.webp" alt="Ropa con intención para una mujer libre: prendas y accesorios LIBRE femme en tonos cálidos" fetchPriority="high" decoding="async"/>
+                </picture>
+              </section>
+              <section className="hero-panel hero-panel-post" aria-label="Descubre LIBRE femme">
+                <picture className="hero-panel-image">
+                  <source media="(max-width: 700px)" srcSet="/images/post-hero-mobile.webp"/>
+                  <img src="/images/post-hero-escritorio.webp" alt="Identidad LIBRE femme: Sé quien quieras ser" decoding="async"/>
+                </picture>
+                <div className="post-hero-prompt"><p>Descubre nuestros productos</p><span className="post-hero-down" aria-hidden="true"><i/></span></div>
+              </section>
+            </div>
           </div>
         </section>
 
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
           <div className="collection-toolbar">
-            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
+            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
             <div className="category-filters" role="group" aria-label="Filtrar por categoría">
               {availableCategories.map((category) => category === 'Todo' ? <button key={category} type="button" className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} onClick={() => { if (categoryPath) window.location.assign('/'); else setActiveCategory(category) }} aria-pressed={activeCategory === category}>{category}</button> : <a key={category} href={'/categoria/' + slugifyCategory(category) + '/'} className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} aria-current={activeCategory === category ? 'page' : undefined}>{category}</a>)}
             </div>
