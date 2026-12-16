@@ -172,3 +172,61 @@ body{background:var(--lf-paper);color:var(--lf-ink)}
 }
 @media(max-width:380px){.product-grid{grid-template-columns:1fr}.product-art{aspect-ratio:.9}.product-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}.variant-stock-note,.product-add-link{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hero-bird{animation:none}.catalog-product-image,.hero-discover span,.hero-side-scroll{transition:none}}
+
+
+/* Campaign assets supplied for LIBRE FEMME */
+.hero-editorial{display:block;position:relative;min-height:min(780px,100svh);height:min(780px,100svh);padding:0;background:var(--lf-paper);overflow:hidden}
+.hero-editorial .hero-gallery{position:absolute;inset:0;z-index:0;min-height:0;background:#e8d8c5}
+.hero-editorial .hero-photo-main{position:absolute;inset:0}
+.hero-editorial .hero-photo-main picture,.hero-editorial .hero-photo-main img{display:block;width:100%;height:100%}
+.hero-editorial .hero-photo-main img{object-fit:cover;object-position:center 52%}
+.hero-editorial .hero-photo-main:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(242,231,217,.34) 0%,rgba(242,231,217,.12) 42%,transparent 72%)}
+.hero-editorial .hero-copy{position:absolute;z-index:3;left:12%;top:48%;width:min(43%,620px);padding:0;transform:translateY(-43%);justify-content:center}
+.hero-editorial .hero-copy .eyebrow{display:none}
+.hero-editorial .hero-headline{font-size:clamp(88px,10vw,158px);letter-spacing:-.075em}
+.hero-editorial .hero-headline-accent{margin-top:22px;font-size:.24em;letter-spacing:.55em}
+.hero-editorial .hero-description{margin:28px 0 0;font-size:clamp(23px,2.3vw,36px)}
+.hero-editorial .hero-discover{position:absolute;left: min(28vw,410px);bottom:-120px;gap:0;width:72px;height:24px;border:0;font-size:0}
+.hero-editorial .hero-discover span{font-size:34px;font-weight:300}
+.hero-editorial .hero-floral{left:-45px;top:-20px;width:clamp(190px,25vw,390px);height:clamp(190px,25vw,390px);font-size:0;opacity:.94}
+.hero-editorial .hero-floral img{display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.hero-editorial .hero-bird{top:15%;left:57%;width:clamp(78px,9vw,140px);height:auto;aspect-ratio:1.25;overflow:visible;mix-blend-mode:multiply;clip-path:none;animation:bird-hover 4.5s ease-in-out infinite}
+.hero-editorial .hero-bird img{display:block;width:100%;height:100%;object-fit:contain;clip-path:none;border-radius:0;filter:none}
+.hero-editorial .hero-side-scroll{right:auto;left:48%;bottom:7%;width:76px;height:34px;border:0;border-radius:0;font-size:0}
+.hero-editorial .hero-side-scroll:before{content:"";position:absolute;left:0;top:50%;width:62px;border-top:1px solid var(--lf-ink)}
+.hero-editorial .hero-side-scroll:after{content:"";position:absolute;right:8px;top:calc(50% - 5px);width:10px;height:10px;border-top:1px solid var(--lf-ink);border-right:1px solid var(--lf-ink);transform:rotate(45deg)}
+.hero-editorial .hero-side-scroll:hover{background:transparent;transform:translateX(5px)}
+.posthero-rail{scrollbar-width:none}
+.posthero-rail::-webkit-scrollbar{display:none}
+.posthero-panel-copy{background:rgba(242,231,217,.97)}
+.posthero-panel-image{background:#ddcbb7}
+.posthero-panel-image img{object-position:center}
+.hero-bird img,.flight-trail img{mix-blend-mode:multiply}
+.flight-trail img{width:clamp(55px,6vw,90px);height:auto;aspect-ratio:1.25;object-fit:contain;clip-path:none;border-radius:0}
+.hero-bird,.flight-trail img{will-change:transform}
+.hero-bird{background:transparent}
+.brand-story-flower{width:clamp(150px,19vw,270px);height:clamp(150px,19vw,270px);font-size:0}
+.brand-story-flower img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;opacity:.8}
+.storefront:before,.storefront:after{content:"";width:clamp(160px,22vw,330px);height:clamp(160px,22vw,330px);background:url('/images/flower.webp') center/contain no-repeat;opacity:.28}
+.storefront:after{background-image:url('/images/flower2.webp')}
+@media(max-width:700px){
+ .hero-editorial{height:auto;min-height:0;padding-top:0;display:block}
+ .hero-editorial .hero-gallery{position:relative;inset:auto;height:auto;min-height:0;aspect-ratio:4/5;margin-top:0}
+ .hero-editorial .hero-photo-main img{object-position:center center}
+ .hero-editorial .hero-photo-main:after{background:linear-gradient(180deg,rgba(242,231,217,.08),transparent 55%,rgba(50,37,25,.08))}
+ .hero-editorial .hero-copy{top:50%;left:7%;width:70%;transform:translateY(-50%);padding:0}
+ .hero-editorial .hero-headline{font-size:clamp(70px,17vw,112px)}
+ .hero-editorial .hero-headline-accent{margin-top:13px;font-size:.23em;letter-spacing:.45em}
+ .hero-editorial .hero-description{margin-top:18px;font-size:clamp(20px,5vw,27px)}
+ .hero-editorial .hero-discover{left:44vw;bottom:-76px;width:60px}
+ .hero-editorial .hero-discover span{font-size:29px}
+ .hero-editorial .hero-floral{top:4%;left:-34px;width:34vw;height:34vw}
+ .hero-editorial .hero-bird{top:22%;left:61%;width:18vw;height:auto}
+ .hero-editorial .hero-side-scroll{display:none}
+ .posthero-track{min-height:350px}
+ .posthero-panel{min-height:350px;flex-basis:88vw}
+ .posthero-panel-image{flex-basis:78vw}
+ .flight-trail{height:58px}
+ .brand-story-flower{right:-25px;top:5%;width:36vw;height:36vw}
+}
+@media(prefers-reduced-motion:reduce){.hero-editorial .hero-bird{animation:none}}
