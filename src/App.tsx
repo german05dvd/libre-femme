@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import './editorial.css'
 import seoContent from '../content/seo-pages.json'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
