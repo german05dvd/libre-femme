@@ -1769,5 +1769,8 @@ html { scroll-padding-top: 24px; }
  .post-hero-down { margin-top:26px; }
 }
 @media(prefers-reduced-motion:reduce) {
- .hero-horizontal-track { transform:translate3d(-50%,0,0)!important; }
+ .hero-scroll-zone { height:auto; }
+ .hero-stage { position:relative; top:auto; height:auto; min-height:0; overflow:visible; }
+ .hero-horizontal-track { display:block; width:100%; transform:none!important; }
+ .hero-panel { width:100%; height:100svh; }
 }
