@@ -135,7 +135,6 @@ function App() {
     let desktopStartTime = 0
     let desktopStartProgress = 0
     let lastTouchY: number | null = null
-    const desktopTransitionDuration = 680
 
     const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
@@ -295,6 +294,8 @@ function App() {
     return () => {
       cancelAnimationFrame(mobileFrame)
       cancelAnimationFrame(desktopFrame)
+      window.clearTimeout(desktopWheelReleaseTimer)
+      if (desktopWheelLocked) unlockDesktopPageScroll()
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
