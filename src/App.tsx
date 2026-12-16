@@ -135,7 +135,6 @@ function App() {
     let desktopStartTime = 0
     let desktopStartProgress = 0
     let lastTouchY: number | null = null
-    const desktopTransitionDuration = 680
 
     const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
@@ -166,7 +165,41 @@ function App() {
       return true
     }
 
-    // Desktop uses a deliberate snap: one scroll gesture completes the panel transition.
+    // Desktop: capture one complete wheel gesture, snap panels, then release
+    // the page only after the gesture has ended AND the transition has finished.
+    let desktopWheelLocked = false
+    let desktopWheelReleaseTimer = 0
+    let rootOverflowBeforeLock = ''
+    let bodyOverflowBeforeLock = ''
+    const desktopTransitionDuration = 520
+    const wheelQuietPeriod = 240
+
+    const lockDesktopPageScroll = () => {
+      if (desktopWheelLocked) return
+      desktopWheelLocked = true
+      rootOverflowBeforeLock = document.documentElement.style.overflowY
+      bodyOverflowBeforeLock = document.body.style.overflowY
+      document.documentElement.style.overflowY = 'hidden'
+      document.body.style.overflowY = 'hidden'
+    }
+
+    const unlockDesktopPageScroll = () => {
+      desktopWheelLocked = false
+      document.documentElement.style.overflowY = rootOverflowBeforeLock
+      document.body.style.overflowY = bodyOverflowBeforeLock
+    }
+
+    const scheduleDesktopUnlock = () => {
+      window.clearTimeout(desktopWheelReleaseTimer)
+      desktopWheelReleaseTimer = window.setTimeout(() => {
+        if (desktopFrame) {
+          scheduleDesktopUnlock()
+          return
+        }
+        unlockDesktopPageScroll()
+      }, wheelQuietPeriod)
+    }
+
     const animateDesktop = (timestamp: number) => {
       const elapsed = Math.min(1, (timestamp - desktopStartTime) / desktopTransitionDuration)
       const eased = 1 - Math.pow(1 - elapsed, 3)
@@ -178,6 +211,7 @@ function App() {
         desktopCurrent = desktopTarget
         paint(desktopCurrent)
         desktopFrame = 0
+        if (desktopWheelLocked) scheduleDesktopUnlock()
       }
     }
 
@@ -207,15 +241,35 @@ function App() {
 
     const onWheel = (event: WheelEvent) => {
       if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.deltaY === 0) return
+
       if (mobileQuery.matches) {
         const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
         const delta = event.deltaY * scale / (window.innerHeight * 1.15)
         if (moveMobile(delta)) event.preventDefault()
-      } else if (moveDesktop(Math.sign(event.deltaY))) {
-        event.preventDefault()
+        return
       }
-    }
 
+      const direction = Math.sign(event.deltaY)
+      if (desktopWheelLocked) {
+        if (event.cancelable) event.preventDefault()
+        scheduleDesktopUnlock()
+        return
+      }
+
+      const isAtHero = desktopCurrent <= 0.001 && desktopTarget <= 0.001
+      const isAtPostHero = desktopCurrent >= 0.999 && desktopTarget >= 0.999
+      const shouldSnapToPostHero = direction > 0 && isAtHero
+      const shouldSnapToHero = direction < 0 && isAtPostHero
+
+      // At either completed endpoint, a fresh gesture in the outward direction
+      // belongs to the normal page scroll (collection or content above).
+      if (!shouldSnapToPostHero && !shouldSnapToHero) return
+
+      lockDesktopPageScroll()
+      if (event.cancelable) event.preventDefault()
+      moveDesktop(direction)
+      scheduleDesktopUnlock()
+    }
     const onTouchStart = (event: TouchEvent) => {
       lastTouchY = event.touches[0]?.clientY ?? null
     }
@@ -244,6 +298,8 @@ function App() {
     return () => {
       cancelAnimationFrame(mobileFrame)
       cancelAnimationFrame(desktopFrame)
+      window.clearTimeout(desktopWheelReleaseTimer)
+      if (desktopWheelLocked) unlockDesktopPageScroll()
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
