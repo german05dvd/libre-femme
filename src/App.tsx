@@ -146,7 +146,7 @@ function App() {
 
     const animate = () => {
       const difference = targetProgress - currentProgress
-      const easing = reduceMotion.matches ? 1 : difference > 0 ? 0.65 : 0.085
+      const easing = reduceMotion.matches ? 1 : difference > 0 ? 0.85 : 0.085
       currentProgress += difference * easing
       if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
       paint(currentProgress)
