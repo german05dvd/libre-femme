@@ -123,13 +123,27 @@ function App() {
     const track = heroTrackRef.current
     if (!zone || !track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let frame = 0
+    let targetProgress = 0
+    let currentProgress = 0
+    let initialized = false
+    const animate = () => {
+      const difference = targetProgress - currentProgress
+      const easing = difference > 0 ? 0.28 : 0.095
+      currentProgress += difference * easing
+      if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
+      track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+      if (currentProgress !== targetProgress) frame = requestAnimationFrame(animate)
+      else frame = 0
+    }
     const update = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
-        const progress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
-        track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
-      })
+      const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
+      targetProgress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
+      if (!initialized) {
+        currentProgress = targetProgress
+        track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+        initialized = true
+      }
+      if (!frame) frame = requestAnimationFrame(animate)
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
