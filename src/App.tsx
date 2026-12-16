@@ -402,7 +402,6 @@ function App() {
           <div className="hero-stage">
             <header className="site-header hero-navbar">
               <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}><span className="nav-menu-glyph" /></button>
-              <a className="wordmark" href="#inicio" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
               <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
                 <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
                 <a href="#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
