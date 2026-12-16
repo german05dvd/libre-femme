@@ -1,10 +1,14 @@
-# Hero de LIBRE femme
+# Recursos visuales de LIBRE FEMME
 
-Coloca aquí las dos fotografías seleccionadas para el hero de la tienda:
+La implementación editorial utiliza estos archivos en esta carpeta:
 
-- `hero-main.webp`: fotografía principal, más grande. Recomendación: 1400 × 1800 px o proporción vertical 4:5.
-- `hero-detail.webp`: segunda fotografía, de detalle/textura o una composición distinta. Recomendación: 900 × 1200 px o proporción vertical 3:4.
+- `hero-escritorio.webp`: fotografía panorámica 16:9 para escritorio.
+- `hero-movil.webp`: composición vertical 4:5 para móvil.
+- `editorial.webp`: fotografía editorial para el posthero.
+- `hummingbird.png`: colibrí recortado con transparencia real (PNG mantiene el canal alfa).
+- `flower.webp`: ilustración botánica principal con transparencia.
+- `flower2.webp`: segunda rama floral con transparencia.
 
-Usa WebP optimizado (idealmente menos de 350 KB por imagen) y evita incluir nombres de personas o metadatos privados en los archivos. La web ya las busca en `/images/hero-main.webp` y `/images/hero-detail.webp`.
+Las rutas ya están conectadas desde `src/App.tsx` y `src/editorial.css`. Las fotografías de campaña y flores son WebP; el colibrí se conserva temporalmente en PNG para no perder transparencia. Puede convertirse a WebP lossless/alpha en la optimización final.
 
-Las imágenes no se incluyen todavía; deben ser las fotografías elegidas por la marca.
+No sustituir las fotografías reales del catálogo: los productos siguen cargándose desde Supabase.
