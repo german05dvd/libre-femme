@@ -124,13 +124,13 @@ function App() {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (!zone || !track || reduceMotion.matches) return
     const mobileQuery = window.matchMedia('(max-width: 700px)')
-    const mainImage = track.querySelector('.hero-panel-main .hero-panel-image')
-    const postImage = track.querySelector('.hero-panel-post .hero-panel-image')
+    const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
+    const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
     let frame = 0
     let targetProgress = 0
     let currentProgress = 0
     let initialized = false
-    const paint = (progress) => {
+    const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mobileQuery.matches && mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.34) / 0.32))
