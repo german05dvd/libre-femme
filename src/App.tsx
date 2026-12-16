@@ -122,16 +122,20 @@ function App() {
     const zone = heroZoneRef.current
     const track = heroTrackRef.current
     if (!zone || !track) return
+    const mobileQuery = window.matchMedia('(max-width: 700px)')
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const mainImage = track.querySelector<HTMLElement>('.hero-panel-main .hero-panel-image')
     const postImage = track.querySelector<HTMLElement>('.hero-panel-post .hero-panel-image')
-    let frame = 0
-    let targetProgress = 0
-    let currentProgress = 0
-    let animationStartTime = 0
-    let animationStartProgress = 0
+    let mobileFrame = 0
+    let mobileTarget = 0
+    let mobileCurrent = 0
+    let desktopFrame = 0
+    let desktopTarget = 0
+    let desktopCurrent = 0
+    let desktopStartTime = 0
+    let desktopStartProgress = 0
     let lastTouchY: number | null = null
-    const transitionDuration = 680
+    const desktopTransitionDuration = 680
 
     const paint = (progress: number) => {
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
@@ -143,18 +147,57 @@ function App() {
       }
     }
 
-    const animate = (timestamp: number) => {
-      const elapsed = Math.min(1, (timestamp - animationStartTime) / transitionDuration)
+    // Keep the approved mobile scroll response unchanged.
+    const animateMobile = () => {
+      const difference = mobileTarget - mobileCurrent
+      const easing = reduceMotion.matches ? 1 : difference > 0 ? 5.00 : 0.085
+      mobileCurrent += difference * easing
+      if (Math.abs(difference) < 0.0005) mobileCurrent = mobileTarget
+      paint(mobileCurrent)
+      if (mobileCurrent !== mobileTarget) mobileFrame = requestAnimationFrame(animateMobile)
+      else mobileFrame = 0
+    }
+
+    const moveMobile = (amount: number) => {
+      if (amount > 0 && mobileTarget >= 1 && mobileCurrent >= 0.995) return false
+      if (amount < 0 && mobileTarget <= 0 && mobileCurrent <= 0.005) return false
+      mobileTarget = Math.min(1, Math.max(0, mobileTarget + amount))
+      if (!mobileFrame) mobileFrame = requestAnimationFrame(animateMobile)
+      return true
+    }
+
+    // Desktop uses a deliberate snap: one scroll gesture completes the panel transition.
+    const animateDesktop = (timestamp: number) => {
+      const elapsed = Math.min(1, (timestamp - desktopStartTime) / desktopTransitionDuration)
       const eased = 1 - Math.pow(1 - elapsed, 3)
-      currentProgress = animationStartProgress + (targetProgress - animationStartProgress) * eased
-      paint(currentProgress)
+      desktopCurrent = desktopStartProgress + (desktopTarget - desktopStartProgress) * eased
+      paint(desktopCurrent)
       if (elapsed < 1) {
-        frame = requestAnimationFrame(animate)
+        desktopFrame = requestAnimationFrame(animateDesktop)
       } else {
-        currentProgress = targetProgress
-        paint(currentProgress)
-        frame = 0
+        desktopCurrent = desktopTarget
+        paint(desktopCurrent)
+        desktopFrame = 0
       }
+    }
+
+    const moveDesktop = (direction: number) => {
+      const nextProgress = direction > 0 ? 1 : 0
+      if (nextProgress === desktopTarget) return desktopFrame !== 0
+      if ((nextProgress === 1 && desktopCurrent >= 0.999) || (nextProgress === 0 && desktopCurrent <= 0.001)) {
+        desktopTarget = nextProgress
+        return false
+      }
+      desktopTarget = nextProgress
+      if (reduceMotion.matches) {
+        desktopCurrent = desktopTarget
+        paint(desktopCurrent)
+        return true
+      }
+      desktopStartProgress = desktopCurrent
+      desktopStartTime = performance.now()
+      if (!desktopFrame) desktopFrame = requestAnimationFrame(animateDesktop)
+      return true
     }
 
     const isHeroPinned = () => {
@@ -162,30 +205,15 @@ function App() {
       return rect.top <= 1 && rect.bottom >= window.innerHeight - 1
     }
 
-    const moveHorizontally = (direction: number) => {
-      const nextProgress = direction > 0 ? 1 : 0
-      if (nextProgress === targetProgress) return frame !== 0
-      if ((nextProgress === 1 && currentProgress >= 0.999) || (nextProgress === 0 && currentProgress <= 0.001)) {
-        targetProgress = nextProgress
-        return false
-      }
-
-      targetProgress = nextProgress
-      if (reduceMotion.matches) {
-        currentProgress = targetProgress
-        paint(currentProgress)
-        return true
-      }
-
-      animationStartProgress = currentProgress
-      animationStartTime = performance.now()
-      if (!frame) frame = requestAnimationFrame(animate)
-      return true
-    }
-
     const onWheel = (event: WheelEvent) => {
       if (!isHeroPinned() || Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.deltaY === 0) return
-      if (moveHorizontally(Math.sign(event.deltaY))) event.preventDefault()
+      if (mobileQuery.matches) {
+        const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
+        const delta = event.deltaY * scale / (window.innerHeight * 1.15)
+        if (moveMobile(delta)) event.preventDefault()
+      } else if (moveDesktop(Math.sign(event.deltaY))) {
+        event.preventDefault()
+      }
     }
 
     const onTouchStart = (event: TouchEvent) => {
@@ -199,7 +227,11 @@ function App() {
       }
       const delta = lastTouchY - nextY
       lastTouchY = nextY
-      if (delta !== 0 && moveHorizontally(Math.sign(delta))) event.preventDefault()
+      if (mobileQuery.matches) {
+        if (moveMobile(delta / (window.innerHeight * 1.1))) event.preventDefault()
+      } else if (delta !== 0 && moveDesktop(Math.sign(delta))) {
+        event.preventDefault()
+      }
     }
     const onTouchEnd = () => { lastTouchY = null }
 
@@ -210,7 +242,8 @@ function App() {
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     window.addEventListener('touchcancel', onTouchEnd, { passive: true })
     return () => {
-      cancelAnimationFrame(frame)
+      cancelAnimationFrame(mobileFrame)
+      cancelAnimationFrame(desktopFrame)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
