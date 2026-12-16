@@ -106,7 +106,6 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
   const [cartOpen, setCartOpen] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
   const [selectedProductImages, setSelectedProductImages] = useState<Record<string, number>>({})
@@ -124,13 +123,27 @@ function App() {
     const track = heroTrackRef.current
     if (!zone || !track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let frame = 0
+    let targetProgress = 0
+    let currentProgress = 0
+    let initialized = false
+    const animate = () => {
+      const difference = targetProgress - currentProgress
+      const easing = difference > 0 ? 0.28 : 0.095
+      currentProgress += difference * easing
+      if (Math.abs(difference) < 0.0005) currentProgress = targetProgress
+      track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+      if (currentProgress !== targetProgress) frame = requestAnimationFrame(animate)
+      else frame = 0
+    }
     const update = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
-        const progress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
-        track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
-      })
+      const distance = Math.max(1, zone.offsetHeight - window.innerHeight)
+      targetProgress = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / distance))
+      if (!initialized) {
+        currentProgress = targetProgress
+        track.style.transform = `translate3d(${-currentProgress * 50}%, 0, 0)`
+        initialized = true
+      }
+      if (!frame) frame = requestAnimationFrame(animate)
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
@@ -400,21 +413,6 @@ function App() {
       <main>
         <section className="hero-scroll-zone" id="inicio" ref={heroZoneRef} aria-label="Presentación LIBRE femme">
           <div className="hero-stage">
-            <header className="site-header hero-navbar">
-              <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}><span className="nav-menu-glyph" /></button>
-              <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'} aria-label="Navegación principal">
-                <a href="#coleccion" onClick={() => setMobileMenuOpen(false)}>Colección</a>
-                <a href="#inspiracion" onClick={() => setMobileMenuOpen(false)}>Detalles</a>
-              </nav>
-              <div className="hero-nav-actions">
-                <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { setMobileMenuOpen(false); document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
-                </button>
-                <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
-                </button>
-              </div>
-            </header>
             <div className="hero-horizontal-track" ref={heroTrackRef}>
               <section className="hero-panel hero-panel-main" aria-label="Ropa con intención, para una mujer libre">
                 <picture className="hero-panel-image">
@@ -423,6 +421,20 @@ function App() {
                 </picture>
               </section>
               <section className="hero-panel hero-panel-post" aria-label="Descubre LIBRE femme">
+            <header className="site-header hero-navbar">
+              <nav className="main-nav" aria-label="Navegación principal">
+                <a href="#coleccion">Colección</a>
+                <a href="#inspiracion">Detalles</a>
+              </nav>
+              <div className="hero-nav-actions">
+                <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
+                </button>
+                <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
+                </button>
+              </div>
+            </header>
                 <picture className="hero-panel-image">
                   <source media="(max-width: 700px)" srcSet="/images/post-hero-mobile.webp"/>
                   <img src="/images/post-hero-escritorio.webp" alt="Identidad LIBRE femme: Sé quien quieras ser" decoding="async"/>
