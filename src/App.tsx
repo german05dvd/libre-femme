@@ -420,21 +420,21 @@ function App() {
             <a className="hero-discover" href="#posthero">Descubre la colección <span aria-hidden="true">→</span></a>
           </div>
           <div className="hero-gallery" aria-label="Campaña editorial LIBRE femme">
-            <figure className="hero-photo hero-photo-main"><img src="/images/hero-main.webp" alt="Prendas de la colección Libre Femme en un ambiente natural" width="1200" height="1500" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; event.currentTarget.parentElement?.classList.add('photo-fallback') }} /></figure>
+            <figure className="hero-photo hero-photo-main"><picture><source media="(max-width: 700px)" srcSet="/images/hero-movil.webp" /><img src="/images/hero-escritorio.webp" alt="Campaña Libre Femme: perchero de prendas naturales en un jardín bañado por el sol" width="2816" height="1584" fetchPriority="high" decoding="async" /></picture></figure>
           </div>
-          <div className="hero-floral hero-floral-left" aria-hidden="true">✿</div>
-          <div className="hero-bird" aria-hidden="true"><img src="https://images.unsplash.com/photo-1551986782-d0169b3f8fa7?auto=format&fit=crop&w=220&q=75" alt="" width="110" height="110" /></div>
+          <div className="hero-floral hero-floral-left" aria-hidden="true"><img src="/images/flower.webp" alt="" width="420" height="420" /></div>
+          <div className="hero-bird" aria-hidden="true"><img src="/images/hummingbird.webp" alt="" width="110" height="110" /></div>
           <a className="hero-side-scroll" href="#posthero" aria-label="Desplazarse a la siguiente sección">→</a>
         </section>
         <section className="posthero-rail" id="posthero" aria-label="Universo Libre Femme">
           <div className="posthero-track">
             <article className="posthero-panel posthero-panel-copy"><span className="eyebrow">01 · LIBRE FEMME</span><h2>Ropa con intención,<br/><em>para una mujer libre.</em></h2><p>Texturas, formas y detalles elegidos para acompañarte a tu manera.</p><a href="#coleccion">Explorar la colección ↗</a></article>
-            <article className="posthero-panel posthero-panel-image"><img src="/images/hero-detail.webp" alt="Detalles y texturas de la identidad Libre Femme" loading="lazy" width="900" height="850"/><span>FORMA · TEXTURA · ACTITUD</span></article>
+            <article className="posthero-panel posthero-panel-image"><img src="/images/editorial.webp" alt="Fotografía editorial de Libre Femme en un entorno botánico" loading="lazy" width="2496" height="1664"/><span>FORMA · TEXTURA · ACTITUD</span></article>
             <article className="posthero-panel posthero-panel-copy"><span className="eyebrow">02 · TU ESTILO</span><h2>Elige lo que<br/><em>habla de ti.</em></h2><p>Piezas versátiles para crear una expresión propia, sin reglas.</p><a href="#inspiracion">Conoce nuestra esencia ↗</a></article>
           </div>
           <span className="posthero-hint">DESLIZA PARA DESCUBRIR <b>→</b></span>
         </section>
-        <div className="flight-trail" aria-hidden="true"><svg viewBox="0 0 1200 220" preserveAspectRatio="none"><path d="M-20 150 C180 20 290 210 470 120 S760 30 900 112 S1080 180 1220 54" /></svg><img src="https://images.unsplash.com/photo-1551986782-d0169b3f8fa7?auto=format&fit=crop&w=180&q=70" alt="" loading="lazy" /></div>
+        <div className="flight-trail" aria-hidden="true"><svg viewBox="0 0 1200 220" preserveAspectRatio="none"><path d="M-20 150 C180 20 290 210 470 120 S760 30 900 112 S1080 180 1220 54" /></svg><img src="/images/hummingbird.webp" alt="" loading="lazy" /></div>
 
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
@@ -491,7 +491,7 @@ function App() {
           <a className="seo-how-to-buy" href="/guia/como-comprar-en-libre-femme/">Cómo comprar en LIBRE femme ↗</a>
         </section>
         <section className="brand-story-section" id="historia">
-          <div className="brand-story-flower" aria-hidden="true">✿</div>
+          <div className="brand-story-flower" aria-hidden="true"><img src="/images/flower2.webp" alt="" width="360" height="360" loading="lazy" /></div>
           <p className="eyebrow">LIBRE FEMME · SÉ QUIEN QUIERAS SER</p>
           <h2>La libertad también<br/><em>se viste.</em></h2>
           <p>Creemos en prendas que acompañan tu personalidad. Descubre, combina y elige sin dejar de ser tú.</p>
