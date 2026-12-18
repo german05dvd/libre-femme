@@ -107,22 +107,25 @@ begin
       raise exception 'Return quantity exceeds the unreturned quantity for SKU %', v_order_item.sku_snapshot;
     end if;
 
-    select coalesce(
-      sum(a.quantity * a.unit_cost_usd) / nullif(sum(a.quantity), 0),
-      v_order_item.unit_cost_usd,
-      0
-    )::numeric(14,4)
+    select case
+      when count(a.id) > 0 then sum(a.quantity * a.unit_cost_usd) / nullif(sum(a.quantity), 0)
+      else v_order_item.unit_cost_usd
+    end::numeric(14,4)
     into v_cost
     from public.inventory_movements im
     left join public.inventory_cost_allocations a on a.sale_movement_id = im.id
     where im.source_order_item_id = v_order_item.id
       and im.movement_type = 'sale';
 
+    if v_cost is null then
+      raise exception 'Historical FIFO cost is missing for SKU %; return was not recorded', v_order_item.sku_snapshot;
+    end if;
+
     insert into public.inventory_movements(
       variant_id, movement_type, quantity_delta, unit_cost_usd,
       created_by, note
     ) values (
-      v_order_item.variant_id, 'adjustment_in', v_quantity, greatest(coalesce(v_cost, 0), 0),
+      v_order_item.variant_id, 'adjustment_in', v_quantity, greatest(v_cost, 0),
       (select auth.uid()), 'Return for order ' || p_order_id::text || ', SKU ' || v_order_item.sku_snapshot
     ) returning id into v_movement_id;
 
