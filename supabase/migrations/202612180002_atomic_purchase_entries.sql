@@ -234,6 +234,15 @@ set search_path = ''
 as $$
 begin
   if old.status <> 'received' and new.status = 'received' then
+    -- Legacy purchase screens do not collect a per-line sale price. Snapshot the
+    -- current catalog price for those rows so the old workflow remains usable.
+    update public.purchase_items pi
+    set unit_sale_price_usd = pv.sale_price
+    from public.product_variants pv
+    where pi.purchase_id = new.id
+      and pi.variant_id = pv.id
+      and pi.unit_sale_price_usd is null;
+
     if exists (
       select 1 from public.purchase_items pi
       where pi.purchase_id = new.id and pi.unit_sale_price_usd is null
