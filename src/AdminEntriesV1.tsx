@@ -31,7 +31,8 @@ const normalizeImportNumber = (value: string) => {
   if(raw.includes(',')&&!raw.includes('.')) return raw.replace(',','.')
   if(raw.includes(',')&&raw.includes('.')) return raw.lastIndexOf(',')>raw.lastIndexOf('.')?raw.replace(/\./g,'').replace(',','.'):raw.replace(/,/g,'')
   return raw
-}\nconst cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+}
+const cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 
 function EntriesLogin({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('')
