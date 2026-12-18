@@ -212,7 +212,6 @@ revoke all on function public.create_catalog_product(text, text, text, text, jso
 grant execute on function public.create_catalog_product(text, text, text, text, jsonb)
   to authenticated;
 
-commit;
 
 -- 4) Safe variant maintenance. Variants are never physically deleted here:
 -- historical inventory movements may reference them, so retire them instead.
@@ -326,3 +325,5 @@ revoke all on function public.add_catalog_variant(uuid, text, text, text, numeri
   from public, anon;
 grant execute on function public.add_catalog_variant(uuid, text, text, text, numeric)
   to authenticated;
+
+commit;
