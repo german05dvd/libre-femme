@@ -172,7 +172,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     setLoading(false)
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void Promise.resolve().then(load) }, [load])
 
   const filtered = useMemo(() => products.filter(p => {
     const q = query.trim().toLowerCase()
@@ -236,11 +236,16 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   async function removeImage(image: ProductImage) {
     if (!supabase || !selected || !window.confirm('¿Eliminar esta fotografía?')) return
     setSaving(true); setError(''); setNotice('')
-    const { error: storageError } = await supabase.storage.from('product-images').remove([image.storage_path])
-    if (storageError) { setError(storageError.message); setSaving(false); return }
     const { error: rowError } = await supabase.from('product_images').delete().eq('id', image.id)
-    if (rowError) setError(rowError.message)
-    else { setNotice('Fotografía eliminada.'); await load() }
+    if (rowError) {
+      setError('No se pudo quitar la fotografía del catálogo: ' + rowError.message)
+      setSaving(false)
+      return
+    }
+    const { error: storageError } = await supabase.storage.from('product-images').remove([image.storage_path])
+    if (storageError) setError('La fotografía ya no está vinculada al catálogo, pero quedó un archivo pendiente de limpieza: ' + storageError.message)
+    else setNotice('Fotografía eliminada.')
+    await load()
     setSaving(false)
   }
 
@@ -301,7 +306,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
 export default function AdminCatalogV2() {
   const [session, setSession] = useState<Session | null>(null)
   const [authorized, setAuthorized] = useState(false)
-  const [checking, setChecking] = useState(true)
+  const [checking, setChecking] = useState(Boolean(supabase))
 
   const check = useCallback(async (current: Session | null) => {
     setSession(current)
@@ -312,7 +317,7 @@ export default function AdminCatalogV2() {
   }, [])
 
   useEffect(() => {
-    if (!supabase) { setChecking(false); return }
+    if (!supabase) return
     let alive = true
     void supabase.auth.getSession().then(({ data }) => { if (alive) void check(data.session) })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { if (alive) void check(next) })
