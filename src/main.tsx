@@ -3,13 +3,14 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import AdminGate from './AdminGate.tsx'
+import AdminCatalogV2 from './AdminCatalogV2.tsx'
 
-const isAdminRoute = window.location.pathname === '/admin' ||
-  window.location.pathname === '/admin/' ||
-  window.location.pathname === '/admin/login'
+const path = window.location.pathname
+const isNewCatalogRoute = path === '/admin/catalog-v2' || path === '/admin/catalog-v2/'
+const isAdminRoute = path === '/admin' || path === '/admin/' || path === '/admin/login'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isAdminRoute ? <AdminGate /> : <App />}
+    {isNewCatalogRoute ? <AdminCatalogV2 /> : isAdminRoute ? <AdminGate /> : <App />}
   </StrictMode>,
 )
