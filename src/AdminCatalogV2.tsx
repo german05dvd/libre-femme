@@ -207,7 +207,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     setSaving(false)
   }
 
-  async function saveVariant(variant: Variant) {
+  async function saveVariant(variant: Variant, activeOverride?: boolean) {
     if (!supabase) return
     const rawPrice = variantPrices[variant.id] ?? String(variant.sale_price)
     const price = Number(rawPrice)
@@ -220,7 +220,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       p_color_hex: variant.color_hex,
       p_size: edit.size.trim() || null,
       p_sale_price: price,
-      p_is_active: variant.is_active,
+      p_is_active: activeOverride ?? variant.is_active,
     })
     if (saveError) setError('No se pudo actualizar la variante: ' + saveError.message)
     else { setNotice('Precio actualizado.'); await load() }
@@ -345,6 +345,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
               <code>{v.sku}</code>
               <input className="cv2-variant-price" aria-label={'Precio USD ' + v.sku} type="number" min="0" step="0.01" value={variantPrices[v.id] ?? String(v.sale_price)} onChange={e => setVariantPrices(current => ({ ...current, [v.id]: e.target.value }))}/>
               <button className="cv2-variant-save" type="button" disabled={saving} onClick={() => void saveVariant(v)}>Guardar</button>
+              <button className="cv2-variant-save" type="button" disabled={saving} onClick={() => void saveVariant(v, !v.is_active)}>{v.is_active ? 'Desactivar' : 'Activar'}</button>
               <small>{v.is_active ? 'Activa' : 'Inactiva'}</small>
             </div>
           })}</div>
