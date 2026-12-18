@@ -26,7 +26,12 @@ type PhotoDraft = { name: string; sku: string; variantId: string; productId: str
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const localDate = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-') }
 const makeExpense = (): ExpenseDraft => ({ id: crypto.randomUUID(), category: 'freight', description: '', amount: '', method: 'weight' })
-const normalizeImportNumber = (value: string) => {\n  const raw=value.trim().replace(/\\s/g,'')\n  if(raw.includes(',')&&!raw.includes('.')) return raw.replace(',','.')\n  if(raw.includes(',')&&raw.includes('.')) return raw.lastIndexOf(',')>raw.lastIndexOf('.')?raw.replace(/\\./g,'').replace(',','.'):raw.replace(/,/g,'')\n  return raw\n}\nconst cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+const normalizeImportNumber = (value: string) => {
+  const raw=value.trim().replace(/\s/g,'')
+  if(raw.includes(',')&&!raw.includes('.')) return raw.replace(',','.')
+  if(raw.includes(',')&&raw.includes('.')) return raw.lastIndexOf(',')>raw.lastIndexOf('.')?raw.replace(/\./g,'').replace(',','.'):raw.replace(/,/g,'')
+  return raw
+}\nconst cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 
 function EntriesLogin({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('')
