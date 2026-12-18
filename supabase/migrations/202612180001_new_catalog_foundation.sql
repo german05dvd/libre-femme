@@ -133,6 +133,18 @@ begin
      or jsonb_array_length(p_variants) = 0 then
     raise exception 'At least one variant is required';
   end if;
+  if jsonb_array_length(p_variants) > 500 then
+    raise exception 'A product cannot be created with more than 500 variants at once';
+  end if;
+  if exists (
+    select 1
+      from jsonb_array_elements(p_variants) as v(value)
+     group by lower(coalesce(nullif(trim(v.value->>'color'), ''), '')),
+              lower(coalesce(nullif(trim(v.value->>'size'), ''), ''))
+    having count(*) > 1
+  ) then
+    raise exception 'Duplicate color and size combinations are not allowed';
+  end if;
 
   base_slug := trim(both '-' from regexp_replace(
     lower(coalesce(nullif(trim(p_slug), ''), p_name)),
