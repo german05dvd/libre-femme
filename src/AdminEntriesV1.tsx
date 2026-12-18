@@ -438,6 +438,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         <span className={'ev1-state '+(entry.status==='received'?'received':'')}>{entry.status==='received'?'Recibida':entry.status==='cancelled'?'Cancelada':entry.status==='ordered'?'Ordenada':'Borrador'}</span>
         <strong>{money(entry.purchase_items.reduce((sum,item)=>sum+item.quantity*Number(item.unit_cost),0)+entry.purchase_expenses.reduce((sum,item)=>sum+Number(item.amount_usd),0))}</strong>
         {['draft','ordered'].includes(entry.status)&&<button className="ev1-text-button" onClick={()=>void openHistory(entry)}>Continuar</button>}
+        <div className="ev1-history-lines">{entry.purchase_items.map(item=><span key={item.id}><strong>{item.product_variants?.products?.name??'Producto'} · {item.product_variants?.sku??item.variant_id.slice(0,8)}</strong> {item.quantity} uds. · base {money(Number(item.unit_cost))}/ud. · gastos {money(Number(item.allocated_cost_usd))} · coste final {money(Number(item.unit_cost)+Number(item.allocated_cost_usd)/item.quantity)}/ud.</span>)}</div>
       </article>)}</div>}
     </section>
     <footer className="ev1-footer">LIBRE FEMME · OPERACIONES DE INVENTARIO · FASE 3</footer>
