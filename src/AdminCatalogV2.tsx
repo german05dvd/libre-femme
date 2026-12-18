@@ -153,7 +153,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [variantPrices, setVariantPrices] = useState<Record<string, string>>({})
-  const [variantEdits, setVariantEdits] = useState<Record<string, { color: string; size: string }>>({})
+  const [variantEdits, setVariantEdits] = useState<Record<string, { color: string; colorHex: string; size: string }>>({})
   const [newVariantColor, setNewVariantColor] = useState('')
   const [newVariantHex, setNewVariantHex] = useState('#b78b79')
   const [newVariantSize, setNewVariantSize] = useState('')
@@ -217,7 +217,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     const { error: saveError } = await supabase.rpc('update_catalog_variant', {
       p_variant_id: variant.id,
       p_color: edit.color.trim() || null,
-      p_color_hex: variant.color_hex,
+      p_color_hex: edit.color.trim() ? edit.colorHex : null,
       p_size: edit.size.trim() || null,
       p_sale_price: price,
       p_is_active: activeOverride ?? variant.is_active,
@@ -337,10 +337,11 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         </form>
         <div className="cv2-detail-block"><div className="cv2-colors-head"><div><h3>Variantes</h3><p>Los SKU son permanentes y no se editan desde el panel.</p></div></div>
           <div className="cv2-variant-table">{selected.product_variants.map(v => {
-            const edit = variantEdits[v.id] ?? { color: v.color ?? '', size: v.size ?? '' }
+            const edit = variantEdits[v.id] ?? { color: v.color ?? '', colorHex: cleanHex(v.color_hex ?? ''), size: v.size ?? '' }
             return <div key={v.id}>
               <span className="cv2-swatch" style={{ background: cleanHex(v.color_hex ?? '') }}/>
               <input className="cv2-variant-attribute" aria-label={'Color ' + v.sku} placeholder="Color" value={edit.color} onChange={e => setVariantEdits(current => ({ ...current, [v.id]: { ...edit, color: e.target.value } }))}/>
+              <input className="cv2-variant-color" aria-label={'Tono ' + v.sku} type="color" value={edit.colorHex} onChange={e => setVariantEdits(current => ({ ...current, [v.id]: { ...edit, colorHex: e.target.value } }))}/>
               <input className="cv2-variant-attribute" aria-label={'Talla ' + v.sku} placeholder="Talla" value={edit.size} onChange={e => setVariantEdits(current => ({ ...current, [v.id]: { ...edit, size: e.target.value } }))}/>
               <code>{v.sku}</code>
               <input className="cv2-variant-price" aria-label={'Precio USD ' + v.sku} type="number" min="0" step="0.01" value={variantPrices[v.id] ?? String(v.sale_price)} onChange={e => setVariantPrices(current => ({ ...current, [v.id]: e.target.value }))}/>
