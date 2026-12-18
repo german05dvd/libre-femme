@@ -236,7 +236,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     const { error: addError } = await supabase.rpc('add_catalog_variant', {
       p_product_id: selected.id,
       p_color: newVariantColor.trim() || null,
-      p_color_hex: newVariantColor.trim() ? newVariantHex : null,
+      p_color_hex: null,
       p_size: newVariantSize.trim() || null,
       p_sale_price: price,
     })
