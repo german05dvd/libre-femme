@@ -124,7 +124,7 @@ begin
     end if;
 
     v_fingerprint := md5(concat_ws(
-      E'\\x1f',
+      chr(31),
       coalesce(p_supplier_id::text, ''),
       coalesce(p_reference, ''),
       coalesce(p_purchase_date::text, ''),
