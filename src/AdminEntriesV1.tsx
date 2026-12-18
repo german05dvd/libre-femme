@@ -122,7 +122,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const expensesTotal = expenses.reduce((sum,item)=>sum+(Number(item.amount)||0),0)
   const unitsTotal = lines.reduce((sum,line)=>sum+(Number(line.quantity)||0),0)
   const lineValid = (line: EntryLine) => Number.isInteger(Number(line.quantity)) && Number(line.quantity)>0 && cleanNumber(line.unitCost) && cleanNumber(line.salePrice)
-  const canSave = lines.length>0 && lines.every(lineValid) && expenses.every(e=>e.description.trim() && cleanNumber(e.amount))
+  const canSave = lines.length>0 && lines.every(lineValid) && expenses.every(e=>Boolean(e.description.trim()) && cleanNumber(e.amount))
   const productImage = (productId: string) => {
     const candidate = images.find(item=>item.product_id===productId && !item.variant_id)
       ?? images.find(item=>item.product_id===productId)
@@ -210,6 +210,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   async function openHistory(entry: PurchaseHistory) {
     if (!['draft','ordered'].includes(entry.status)) return
     const ids=entry.purchase_items.map(item=>item.variant_id)
+    if(!ids.length){setError('Esta entrada todavía no tiene líneas de variantes.');return}
     const {data:variantData}=await supabase!.from('product_variants').select('id,sku,size,color,color_hex,sale_price,weight_lb,products(id,name)').in('id',ids)
     const variantMap=new Map(((variantData??[]) as unknown as Variant[]).map(v=>[v.id,v]))
     setLines(entry.purchase_items.flatMap(item=>{
@@ -391,7 +392,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
           </select>
           <input aria-label="Descripción del gasto" value={expense.description} onChange={e=>updateExpense(expense.id,'description',e.target.value)} placeholder="Descripción"/>
           <input aria-label="Importe del gasto USD" type="number" min="0" step="0.01" value={expense.amount} onChange={e=>updateExpense(expense.id,'amount',e.target.value)} placeholder="USD"/>
-          <select aria-label="Método de distribución" value={expense.method} onChange={e=>updateExpense(expense.id,'method',e.target.value)} disabled={expense.category==='agency'||expense.category==='freight'}>
+          <select aria-label="Método de distribución" value={expense.method} onChange={e=>updateExpense(expense.id,'method',e.target.value as ExpenseDraft['method'])} disabled={expense.category==='agency'||expense.category==='freight'}>
             <option value="purchase_value">Por valor</option><option value="weight">Por peso</option><option value="quantity">Por cantidad</option>
           </select>
           <button className="ev1-remove" type="button" onClick={()=>setExpenses(current=>current.filter(item=>item.id!==expense.id))}>×</button>
