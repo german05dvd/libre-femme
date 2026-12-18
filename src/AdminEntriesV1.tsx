@@ -16,7 +16,7 @@ type EntryLine = {
 }
 type ExpenseDraft = { id: string; category: 'agency' | 'freight' | 'customs' | 'other'; description: string; amount: string; method: 'purchase_value' | 'weight' | 'quantity' }
 type PurchaseHistory = {
-  id: string; reference: string | null; status: 'draft' | 'ordered' | 'received' | 'cancelled'
+  id: string; reference: string | null; supplier_id: string | null; status: 'draft' | 'ordered' | 'received' | 'cancelled'
   purchase_date: string; notes: string | null; suppliers: { name: string } | null
   purchase_items: { id: string; variant_id: string; quantity: number; unit_cost: number; unit_sale_price_usd: number | null; allocated_cost_usd: number; product_variants: { sku: string; products: { name: string } | null } | null }[]
   purchase_expenses: { id: string; category: ExpenseDraft['category']; description: string; amount_usd: number; allocation_method: ExpenseDraft['method'] }[]
@@ -61,6 +61,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [history, setHistory] = useState<PurchaseHistory[]>([])
   const [images, setImages] = useState<{ product_id: string; variant_id: string | null; storage_path: string; position: number }[]>([])
   const [query, setQuery] = useState('')
+  const [sizeToSelect, setSizeToSelect] = useState('')
   const [selectedVariants, setSelectedVariants] = useState<string[]>([])
   const [lines, setLines] = useState<EntryLine[]>([])
   const [expenses, setExpenses] = useState<ExpenseDraft[]>([])
@@ -70,8 +71,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [notes, setNotes] = useState('')
   const [purchaseId, setPurchaseId] = useState<string | null>(null)
   const [purchaseStatus, setPurchaseStatus] = useState<'draft'|'ordered'|'received'|'cancelled'>('draft')
-  const [requestId] = useState(() => crypto.randomUUID())
-  const requestIdRef = useRef<string>(requestId)
+  const requestIdRef = useRef<string>(crypto.randomUUID())
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -87,7 +87,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     const [v, s, h, im] = await Promise.all([
       supabase.from('product_variants').select('id,sku,size,color,color_hex,sale_price,weight_lb,products(id,name)').eq('is_active', true).order('sku'),
       supabase.from('suppliers').select('id,name,is_active').eq('is_active', true).order('name'),
-      supabase.from('purchases').select('id,reference,status,purchase_date,notes,suppliers(name),purchase_items(id,variant_id,quantity,unit_cost,unit_sale_price_usd,allocated_cost_usd,product_variants(sku,products(name))),purchase_expenses(id,category,description,amount_usd,allocation_method)').order('created_at', { ascending: false }).limit(30),
+      supabase.from('purchases').select('id,reference,status,purchase_date,notes,supplier_id,suppliers(name),purchase_items(id,variant_id,quantity,unit_cost,unit_sale_price_usd,allocated_cost_usd,product_variants(sku,products(name))),purchase_expenses(id,category,description,amount_usd,allocation_method)').order('created_at', { ascending: false }).limit(30),
       supabase.from('product_images').select('product_id,variant_id,storage_path,position').order('position'),
     ])
     const firstError = v.error || s.error || h.error || im.error
@@ -132,10 +132,23 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   function toggleVariant(id: string) {
     setSelectedVariants(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id])
   }
-  function toggleProduct(group: { variants: Variant[] }) {
-    const ids = group.variants.map(v=>v.id)
-    const all = ids.every(id=>selectedVariants.includes(id))
+  function toggleVariantSet(ids: string[]) {
+    const all = ids.length > 0 && ids.every(id=>selectedVariants.includes(id))
     setSelectedVariants(current=>all?current.filter(id=>!ids.includes(id)):[...new Set([...current,...ids])])
+  }
+  function toggleProduct(group: { variants: Variant[] }) { toggleVariantSet(group.variants.map(v=>v.id)) }
+  function colorGroupsFor(items: Variant[]) {
+    const map = new Map<string,{label:string;variants:Variant[]}>()
+    for (const variant of items) {
+      const key = (variant.color ?? '').toLowerCase()
+      const group = map.get(key) ?? {label:variant.color ?? 'Sin color',variants:[]}
+      group.variants.push(variant);map.set(key,group)
+    }
+    return [...map.values()]
+  }
+  function toggleSizeSelection() {
+    if (!sizeToSelect) return
+    toggleVariantSet(variants.filter(v=>v.size===sizeToSelect).map(v=>v.id))
   }
   function addSelected() {
     const byId = new Map(lines.map(line=>[line.variantId,line]))
@@ -154,7 +167,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   function updateLine(id: string, field: 'quantity'|'unitCost'|'salePrice', value: string) {
     setLines(current=>current.map(line=>line.variantId===id?{...line,[field]:value}:line))
   }
-  function updateExpense(id: string, field: keyof ExpenseDraft, value: string) {
+  function updateExpense<K extends keyof ExpenseDraft>(id: string, field: K, value: ExpenseDraft[K]) {
     setExpenses(current=>current.map(item=>item.id===id?{...item,[field]:value}:item))
   }
   function resetEntry() {
@@ -185,7 +198,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   async function confirmReceipt() {
     if (!supabase) return
     if (!window.confirm('¿Confirmas que la mercancía llegó y que las cantidades, costes y precios son correctos? Esta operación actualizará precios, stock, costes FIFO e historial de forma atómica.')) return
-    const id=purchaseId??await saveDraft()
+    const id=await saveDraft()
     if(!id)return
     setBusy('confirm');setError('');setNotice('')
     const {error:confirmError}=await supabase.rpc('confirm_purchase_receipt',{p_purchase_id:id})
@@ -204,7 +217,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       return [{variantId:v.id,sku:v.sku,productId:v.products.id,productName:v.products.name,color:v.color,colorHex:v.color_hex,size:v.size,weight:v.weight_lb,quantity:String(item.quantity),unitCost:String(item.unit_cost),salePrice:String(item.unit_sale_price_usd??v.sale_price)}]
     }))
     setExpenses(entry.purchase_expenses.map(item=>({id:item.id,category:item.category,description:item.description,amount:String(item.amount_usd),method:item.allocation_method})))
-    setSupplierId('');setReference(entry.reference??'');setPurchaseDate(entry.purchase_date);setNotes(entry.notes??'')
+    setSupplierId(entry.supplier_id??'');setReference(entry.reference??'');setPurchaseDate(entry.purchase_date);setNotes(entry.notes??'')
     setPurchaseId(entry.id);setPurchaseStatus(entry.status);setNotice('Borrador cargado para continuar editando.');setError('');setShowHistory(false)
   }
 
@@ -219,19 +232,17 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       const priceIndex=index(['sale_price_usd','sale_price','precio_venta','precio'])
       if([skuIndex,qtyIndex,costIndex,priceIndex].some(i=>i<0))throw new Error('La plantilla necesita las columnas SKU, quantity, unit_cost_usd y sale_price_usd.')
       const problems:string[]=[];let imported=0
-      setLines(current=>{
-        const next=new Map(current.map(line=>[line.variantId,line]))
-        for(let row=0;row<data.rows.length;row++){
-          const values=data.rows[row];const sku=(values[skuIndex]??'').trim()
-          const variant=variants.find(v=>v.sku.toLowerCase()===sku.toLowerCase())
-          const qty=values[qtyIndex]??'',cost=values[costIndex]??'',price=values[priceIndex]??''
-          if(!variant?.products){problems.push('Fila '+(row+2)+': SKU no encontrado ('+sku+').');continue}
-          if(!Number.isInteger(Number(qty))||Number(qty)<=0||!cleanNumber(cost)||!cleanNumber(price)){problems.push('Fila '+(row+2)+': cantidad, coste o precio no válido.');continue}
-          next.set(variant.id,{variantId:variant.id,sku:variant.sku,productId:variant.products.id,productName:variant.products.name,color:variant.color,colorHex:variant.color_hex,size:variant.size,weight:variant.weight_lb,quantity:qty,unitCost:cost,salePrice:price})
-          imported++
-        }
-        return [...next.values()]
-      })
+      const next=new Map(lines.map(line=>[line.variantId,line]))
+      for(let row=0;row<data.rows.length;row++){
+        const values=data.rows[row];const sku=(values[skuIndex]??'').trim()
+        const variant=variants.find(v=>v.sku.toLowerCase()===sku.toLowerCase())
+        const qty=values[qtyIndex]??'',cost=values[costIndex]??'',price=values[priceIndex]??''
+        if(!variant?.products){problems.push('Fila '+(row+2)+': SKU no encontrado ('+sku+').');continue}
+        if(!Number.isInteger(Number(qty))||Number(qty)<=0||!cleanNumber(cost)||!cleanNumber(price)){problems.push('Fila '+(row+2)+': cantidad, coste o precio no válido.');continue}
+        next.set(variant.id,{variantId:variant.id,sku:variant.sku,productId:variant.products.id,productName:variant.products.name,color:variant.color,colorHex:variant.color_hex,size:variant.size,weight:variant.weight_lb,quantity:qty,unitCost:cost,salePrice:price})
+        imported++
+      }
+      setLines([...next.values()])
       setImportSummary(imported+' línea(s) importada(s) o actualizada(s). '+problems.length+' fila(s) requieren corrección.')
       if(problems.length)setError(problems.slice(0,8).join(' '))
     }catch(e){setError(e instanceof Error?e.message:'No se pudo leer el archivo.')}
@@ -274,6 +285,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   async function uploadPhotoZip() {
     if(!supabase||!photoPreview.length)return
     setPhotoBusy(true);setPhotoErrors([]);let uploaded=0;const problems:string[]=[]
+    const positions=new Map<string,number>()
     for(const photo of photoPreview){
       const optimizedName=crypto.randomUUID()+'.webp'
       const path=photo.productId+'/variants/'+photo.variantId+'/'+optimizedName
@@ -282,12 +294,13 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         if(optimized.size>10*1024*1024)throw new Error('La imagen optimizada supera 10 MB.')
         const {error:uploadError}=await supabase.storage.from('product-images').upload(path,optimized,{contentType:'image/webp',upsert:false})
         if(uploadError)throw uploadError
-        const existing=images.filter(image=>image.variant_id===photo.variantId).length
+        const existing=positions.get(photo.variantId)??images.filter(image=>image.variant_id===photo.variantId).length
         const {error:insertError}=await supabase.from('product_images').insert({
           product_id:photo.productId,variant_id:photo.variantId,storage_path:path,
-          alt_text:photo.sku+' · '+photo.sequence,position:existing+photo.sequence-1,
+          alt_text:photo.sku+' · '+photo.sequence,position:existing,
         })
         if(insertError){await supabase.storage.from('product-images').remove([path]);throw insertError}
+        positions.set(photo.variantId,existing+1)
         uploaded++
       }catch(e){problems.push(photo.name+': '+(e instanceof Error?e.message:'falló la carga.'))}
     }
@@ -331,6 +344,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       <section className="ev1-panel ev1-selector">
         <div className="ev1-panel-head"><div><span className="ev1-kicker">01 · SELECCIÓN</span><h2>Catálogo de variantes</h2><p>Busca y marca varias variantes sin cerrar el selector.</p></div><span className="ev1-count">{selectedVariants.length} seleccionadas</span></div>
         <input className="ev1-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar producto, SKU, color o talla…"/>
+        <div className="ev1-size-select"><select value={sizeToSelect} onChange={e=>setSizeToSelect(e.target.value)}><option value="">Seleccionar talla en catálogo</option>{[...new Set(variants.map(v=>v.size).filter((v):v is string=>Boolean(v)))].sort().map(size=><option key={size} value={size}>{size}</option>)}</select><button type="button" className="ev1-text-button" disabled={!sizeToSelect} onClick={toggleSizeSelection}>Marcar talla</button></div>
         <div className="ev1-groups">
           {grouped.map(group=><article className="ev1-product-group" key={group.id}>
             <div className="ev1-product-head">
@@ -338,12 +352,15 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
               <div><strong>{group.name}</strong><small>{group.variants.length} variante(s) disponibles</small></div>
               <button type="button" className="ev1-text-button" onClick={()=>toggleProduct(group)}>{group.variants.every(v=>selectedVariants.includes(v.id))?'Quitar todo':'Seleccionar producto'}</button>
             </div>
-            <div className="ev1-variant-list">{group.variants.map(variant=><label key={variant.id} className={selectedVariants.includes(variant.id)?'selected':''}>
-              <input type="checkbox" checked={selectedVariants.includes(variant.id)} onChange={()=>toggleVariant(variant.id)}/>
-              <span className="ev1-swatch" style={{background:variant.color_hex??'#e9e1dc'}}/>
-              <span className="ev1-variant-copy"><strong>{variant.color||'Sin color'}{variant.size?' · '+variant.size:''}</strong><small>{variant.sku}</small></span>
-              <span className="ev1-price">{money(Number(variant.sale_price))}</span>
-            </label>)}</div>
+            <div className="ev1-variant-list">{colorGroupsFor(group.variants).map(colorGroup=><div className="ev1-color-group" key={colorGroup.label}>
+              <div className="ev1-color-group-head"><strong>{colorGroup.label}</strong><button type="button" className="ev1-text-button" onClick={()=>toggleVariantSet(colorGroup.variants.map(v=>v.id))}>{colorGroup.variants.every(v=>selectedVariants.includes(v.id))?'Quitar color':'Seleccionar color'}</button></div>
+              {colorGroup.variants.map(variant=><label key={variant.id} className={selectedVariants.includes(variant.id)?'selected':''}>
+                <input type="checkbox" checked={selectedVariants.includes(variant.id)} onChange={()=>toggleVariant(variant.id)}/>
+                <span className="ev1-swatch" style={{background:variant.color_hex??'#e9e1dc'}}/>
+                <span className="ev1-variant-copy"><strong>{variant.size||'Talla única'}</strong><small>{variant.sku}</small></span>
+                <span className="ev1-price">{money(Number(variant.sale_price))}</span>
+              </label>)}
+            </div>)}</div>
           </article>)}
           {!grouped.length&&<p className="ev1-empty">No hay variantes que coincidan con la búsqueda.</p>}
         </div>
