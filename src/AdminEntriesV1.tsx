@@ -402,7 +402,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         </div>)}
         <p className="ev1-hint">Agencia se distribuye por valor de compra. Flete se distribuye por peso y requiere peso registrado en cada variante. Aduana y otros permiten elegir el método.</p>
         <div className="ev1-import-block">
-          <div><span className="ev1-kicker">04 · CARGA MASIVA</span><h3>Importar tabla</h3><p>CSV o Excel .xlsx. Columnas: SKU, quantity, unit_cost_usd, sale_price_usd. La vista previa valida antes de guardar.</p></div>
+          <div><span className="ev1-kicker">04 · CARGA MASIVA</span><h3>Importar tabla</h3><p>CSV o Excel .xlsx. Columnas: SKU, quantity y unit_cost_usd; sale_price_usd es opcional y, si falta, se precarga desde el catálogo.</p></div>
           <label className="ev1-file-button">Seleccionar CSV / Excel<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>{const file=e.target.files?.[0];if(file)void importSheet(file);e.currentTarget.value=''}}/></label>
           <button className="ev1-template" type="button" onClick={()=>{const csv='SKU,quantity,unit_cost_usd,sale_price_usd\nLF-000001,1,8.50,29.00\n';const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='plantilla-entradas-libre-femme.csv';a.click();URL.revokeObjectURL(url)}}>Descargar plantilla</button>
         </div>
