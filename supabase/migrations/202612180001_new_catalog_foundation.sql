@@ -263,6 +263,8 @@ begin
   if not exists (select 1 from public.products where id = p_product_id) then
     raise exception 'Product not found';
   end if;
+  -- Serialize combination checks for the same product to avoid concurrent duplicates.
+  perform pg_advisory_xact_lock(hashtextextended(p_product_id::text, 0));
   if exists (
     select 1 from public.product_variants pv
      where pv.product_id = p_product_id
