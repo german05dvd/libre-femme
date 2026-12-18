@@ -155,7 +155,6 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [variantPrices, setVariantPrices] = useState<Record<string, string>>({})
   const [variantEdits, setVariantEdits] = useState<Record<string, { color: string; colorHex: string; size: string }>>({})
   const [newVariantColor, setNewVariantColor] = useState('')
-  const [newVariantHex, setNewVariantHex] = useState('#b78b79')
   const [newVariantSize, setNewVariantSize] = useState('')
   const [newVariantPrice, setNewVariantPrice] = useState('')
   const [imageScope, setImageScope] = useState<ImageScope>('product')
