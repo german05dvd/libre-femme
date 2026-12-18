@@ -42,6 +42,7 @@ declare
   item_record jsonb;
   expense_record jsonb;
   purchase_status text;
+  existing_fingerprint text;
 begin
   if not public.is_admin() then
     raise exception 'Administrator access required' using errcode = '42501';
@@ -160,10 +161,10 @@ begin
 
     if v_purchase_id is null then
       select p.id, p.entry_request_fingerprint
-        into v_purchase_id, purchase_status
+        into v_purchase_id, existing_fingerprint
       from public.purchases p
       where p.entry_request_id = p_request_id;
-      if purchase_status is distinct from v_fingerprint then
+      if existing_fingerprint is distinct from v_fingerprint then
         raise exception 'This request id was already used with different entry data';
       end if;
       return v_purchase_id;
