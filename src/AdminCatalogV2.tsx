@@ -86,7 +86,7 @@ function NewProductPanel({ onCreated, onCancel, duplicate }: {
 
   const sizeList = useMemo(() => [...new Set(sizes.split(',').map(s => s.trim()).filter(Boolean))], [sizes])
   const colorList = colors.filter(c => c.name.trim())
-  const matrix = useMemo(() => colorList.flatMap(color => (sizeList.length ? sizeList : ['']).map(size => ({ color, size }))), [colorList, sizeList])
+  const matrix = useMemo(() => (colorList.length ? colorList : [{ name: '', hex: '#b78b79' }]).flatMap(color => (sizeList.length ? sizeList : ['']).map(size => ({ color, size }))), [colorList, sizeList])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -181,7 +181,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     setSaving(true); setError(''); setNotice('')
     const { error: updateError } = await supabase.from('products').update({ status: next }).eq('id', product.id)
     if (updateError) setError(updateError.message)
-    else { setNotice(next === 'published' ? 'Producto publicado.' : next === 'archived' ? 'Producto archivado.' : 'Producto devuelto a borrador.'); await load() }
+    else { setNotice(next === 'published' ? 'Producto publicado.' : next === 'archived' ? 'Producto archivado.' : 'Producto devuelto a borrador.'); setSelected({ ...product, status: next }); await load() }
     setSaving(false)
   }
 
