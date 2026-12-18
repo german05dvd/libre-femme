@@ -162,7 +162,7 @@ begin
     raise exception 'Administrator access required' using errcode = '42501';
   end if;
   if p_request_id is null or p_variant_id is null
-     or p_direction not in ('in', 'out')
+     or p_direction is null or p_direction not in ('in', 'out')
      or p_quantity is null or p_quantity <= 0
      or p_unit_cost_usd is null or p_unit_cost_usd < 0
      or nullif(trim(coalesce(p_note, '')), '') is null then
@@ -190,6 +190,9 @@ begin
   from public.inventory_stock s where s.variant_id = p_variant_id for update;
   if v_cost is null then
     raise exception 'Inventory balance not found for variant';
+  end if;
+  if p_direction = 'out' and p_unit_cost_usd <> v_cost then
+    raise exception 'Outbound adjustment cost must match the current average inventory cost';
   end if;
 
   v_delta := case when p_direction = 'in' then p_quantity else -p_quantity end;
