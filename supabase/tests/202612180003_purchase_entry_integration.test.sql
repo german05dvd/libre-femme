@@ -7,6 +7,7 @@ create temporary table entry_test_context (
   supplier_id uuid,
   request_id uuid,
   purchase_id uuid,
+  legacy_purchase_id uuid,
   retry_rejected boolean default false
 );
 
@@ -74,7 +75,7 @@ set purchase_id = public.save_purchase_entry(
   (select expenses from entry_test_payload)
 );
 
-select plan(13);
+select plan(15);
 
 select ok((select status='draft' from public.purchases p join entry_test_context c on c.purchase_id=p.id),
   'save RPC creates a draft purchase');
@@ -144,6 +145,38 @@ select ok((select v.sale_price=40 from public.product_variants v join entry_test
   'receipt applies the sale price snapshot to the second variant');
 select ok((select count(*)=2 from public.inventory_movements im join public.purchase_items pi on pi.id=im.source_purchase_item_id join entry_test_context c on c.purchase_id=pi.purchase_id),
   'repeating receipt confirmation does not duplicate stock movements');
+
+-- Regression: the previous AdminPurchases screen creates lines without a
+-- sale-price snapshot. The receipt trigger must snapshot the current catalog
+-- price and preserve the old workflow during the transition.
+update entry_test_context
+set legacy_purchase_id = (
+  select p.id
+  from public.purchases p
+  where p.reference = 'LEGACY-ENTRY-001'
+);
+
+insert into public.purchases (supplier_id, reference, created_by)
+select supplier_id, 'LEGACY-ENTRY-002', 'a1000000-0000-4000-8000-000000000001'
+from entry_test_context;
+
+insert into public.purchase_items (purchase_id, variant_id, quantity, unit_cost)
+select c.legacy_purchase_id, c.variant_a, 1, 7
+from entry_test_context c;
+
+update public.purchases
+set status='ordered'
+where reference='LEGACY-ENTRY-002';
+update public.purchases
+set status='received'
+where reference='LEGACY-ENTRY-002';
+
+select ok((select pi.unit_sale_price_usd=30
+  from public.purchase_items pi join entry_test_context c on c.legacy_purchase_id=pi.purchase_id),
+  'legacy purchase lines snapshot the current catalog sale price on receipt');
+select ok((select s.quantity_on_hand=3
+  from public.inventory_stock s join entry_test_context c on c.variant_a=s.variant_id),
+  'legacy purchase receipt remains integrated with the shared inventory ledger');
 
 select * from finish();
 rollback;
