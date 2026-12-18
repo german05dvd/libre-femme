@@ -61,7 +61,7 @@ Construir un módulo de catálogo nuevo, independiente de la interfaz administra
 
 ## Mantenimiento de variantes implementado en Fase 2
 
-- Color, talla y precio de venta se editan por SKU mediante `update_catalog_variant`; el SKU y el producto propietario no son modificables desde esta operación. La operación bloquea combinaciones duplicadas.
+- Color, tono, talla y precio de venta se editan por SKU mediante `update_catalog_variant`; el SKU y el producto propietario no son modificables desde esta operación. La operación bloquea combinaciones duplicadas. Las variantes pueden activarse o desactivarse, pero no se borran físicamente.
 - Las nuevas combinaciones se agregan mediante `add_catalog_variant`, que valida el producto, precio y combinación color/talla, serializa altas concurrentes por producto y deja que el trigger asigne el SKU.
 - La matriz inicial también rechaza combinaciones color/talla duplicadas y limita una creación a 500 variantes.
 - No existe borrado físico de variantes en el panel. Cuando una variante deja de venderse, se desactiva; esto preserva referencias históricas de inventario.
