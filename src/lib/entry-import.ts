@@ -95,7 +95,7 @@ export async function parseXlsx(file: File): Promise<TabularData> {
   const relationships = new DOMParser().parseFromString(decode(relBytes), 'application/xml')
   const sheet = workbook.getElementsByTagName('sheet')[0]
   const relationId = sheet?.getAttribute('r:id')
-  const relation = [...relationships.getElementsByTagName('Relationship')].find(node => node.getAttribute('Id') === relationId)
+  const relation = Array.from(relationships.getElementsByTagName('Relationship')).find(node => node.getAttribute('Id') === relationId)
   const target = relation?.getAttribute('Target')
   if (!target) throw new Error('El libro no contiene una hoja de cálculo.')
   const sheetPath = target.startsWith('/') ? target.slice(1) : target.startsWith('xl/') ? target : 'xl/' + target.replace(/^\.\//, '')
