@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(22);
 
 select has_table('public','inventory_returns','return headers are persisted');
 select has_table('public','inventory_return_items','return lines are persisted');
