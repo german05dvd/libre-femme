@@ -71,7 +71,8 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [notes, setNotes] = useState('')
   const [purchaseId, setPurchaseId] = useState<string | null>(null)
   const [purchaseStatus, setPurchaseStatus] = useState<'draft'|'ordered'|'received'|'cancelled'>('draft')
-  const requestIdRef = useRef<string>(crypto.randomUUID())
+  const [initialRequestId] = useState(() => crypto.randomUUID())
+  const requestIdRef = useRef<string>(initialRequestId)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -231,16 +232,18 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       const qtyIndex=index(['quantity','cantidad','qty'])
       const costIndex=index(['unit_cost_usd','unit_cost','coste_unitario','costo_unitario','cost'])
       const priceIndex=index(['sale_price_usd','sale_price','precio_venta','precio'])
-      if([skuIndex,qtyIndex,costIndex,priceIndex].some(i=>i<0))throw new Error('La plantilla necesita las columnas SKU, quantity, unit_cost_usd y sale_price_usd.')
+      if([skuIndex,qtyIndex,costIndex].some(i=>i<0))throw new Error('La plantilla necesita las columnas SKU, quantity y unit_cost_usd. La columna sale_price_usd es opcional.')
       const problems:string[]=[];let imported=0
-      const next=new Map(lines.map(line=>[line.variantId,line]))
+      const next=new Map(lines.map(line=>[line.variantId,line]));const seen=new Set<string>()
       for(let row=0;row<data.rows.length;row++){
         const values=data.rows[row];const sku=(values[skuIndex]??'').trim()
         const variant=variants.find(v=>v.sku.toLowerCase()===sku.toLowerCase())
-        const qty=values[qtyIndex]??'',cost=values[costIndex]??'',price=values[priceIndex]??''
+        const qty=values[qtyIndex]??'',cost=values[costIndex]??'',price=priceIndex<0?'':(values[priceIndex]??'')
+        if(seen.has(sku.toLowerCase())){problems.push('Fila '+(row+2)+': SKU repetido en el archivo ('+sku+').');continue}
+        seen.add(sku.toLowerCase())
         if(!variant?.products){problems.push('Fila '+(row+2)+': SKU no encontrado ('+sku+').');continue}
-        if(!Number.isInteger(Number(qty))||Number(qty)<=0||!cleanNumber(cost)||!cleanNumber(price)){problems.push('Fila '+(row+2)+': cantidad, coste o precio no válido.');continue}
-        next.set(variant.id,{variantId:variant.id,sku:variant.sku,productId:variant.products.id,productName:variant.products.name,color:variant.color,colorHex:variant.color_hex,size:variant.size,weight:variant.weight_lb,quantity:qty,unitCost:cost,salePrice:price})
+        if(!Number.isInteger(Number(qty))||Number(qty)<=0||!cleanNumber(cost)||(price.trim()!==''&&!cleanNumber(price))){problems.push('Fila '+(row+2)+': cantidad, coste o precio no válido.');continue}
+        next.set(variant.id,{variantId:variant.id,sku:variant.sku,productId:variant.products.id,productName:variant.products.name,color:variant.color,colorHex:variant.color_hex,size:variant.size,weight:variant.weight_lb,quantity:qty,unitCost:cost,salePrice:price.trim()||String(variant.sale_price)})
         imported++
       }
       setLines([...next.values()])
@@ -295,7 +298,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         if(optimized.size>10*1024*1024)throw new Error('La imagen optimizada supera 10 MB.')
         const {error:uploadError}=await supabase.storage.from('product-images').upload(path,optimized,{contentType:'image/webp',upsert:false})
         if(uploadError)throw uploadError
-        const existing=positions.get(photo.variantId)??images.filter(image=>image.variant_id===photo.variantId).length
+        const existing=positions.get(photo.variantId)??(Math.max(-1,...images.filter(image=>image.variant_id===photo.variantId).map(image=>image.position))+1)
         const {error:insertError}=await supabase.from('product_images').insert({
           product_id:photo.productId,variant_id:photo.variantId,storage_path:path,
           alt_text:photo.sku+' · '+photo.sequence,position:existing,
