@@ -153,6 +153,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [variantPrices, setVariantPrices] = useState<Record<string, string>>({})
+  const [variantEdits, setVariantEdits] = useState<Record<string, { color: string; size: string }>>({})
   const [newVariantColor, setNewVariantColor] = useState('')
   const [newVariantHex, setNewVariantHex] = useState('#b78b79')
   const [newVariantSize, setNewVariantSize] = useState('')
@@ -212,8 +213,14 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     const price = Number(rawPrice)
     if (!Number.isFinite(price) || price < 0) { setError('Introduce un precio válido en USD.'); return }
     setSaving(true); setError(''); setNotice('')
+    const edit = variantEdits[variant.id] ?? { color: variant.color ?? '', size: variant.size ?? '' }
     const { error: saveError } = await supabase.rpc('update_catalog_variant', {
-      p_variant_id: variant.id, p_sale_price: price, p_is_active: variant.is_active,
+      p_variant_id: variant.id,
+      p_color: edit.color.trim() || null,
+      p_color_hex: variant.color_hex,
+      p_size: edit.size.trim() || null,
+      p_sale_price: price,
+      p_is_active: variant.is_active,
     })
     if (saveError) setError('No se pudo actualizar la variante: ' + saveError.message)
     else { setNotice('Precio actualizado.'); await load() }
@@ -329,7 +336,18 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
           <div className="cv2-wide"><button className="cv2-primary" disabled={saving}>Guardar datos</button></div>
         </form>
         <div className="cv2-detail-block"><div className="cv2-colors-head"><div><h3>Variantes</h3><p>Los SKU son permanentes y no se editan desde el panel.</p></div></div>
-          <div className="cv2-variant-table">{selected.product_variants.map(v => <div key={v.id}><span className="cv2-swatch" style={{ background: cleanHex(v.color_hex ?? '') }}/><strong>{v.color || 'Color único'} · {v.size || 'Talla única'}</strong><code>{v.sku}</code><input className="cv2-variant-price" aria-label={'Precio USD ' + v.sku} type="number" min="0" step="0.01" value={variantPrices[v.id] ?? String(v.sale_price)} onChange={e => setVariantPrices(current => ({ ...current, [v.id]: e.target.value }))}/><button className="cv2-variant-save" type="button" disabled={saving} onClick={() => void saveVariant(v)}>Guardar</button><small>{v.is_active ? 'Activa' : 'Inactiva'}</small></div>)}</div>
+          <div className="cv2-variant-table">{selected.product_variants.map(v => {
+            const edit = variantEdits[v.id] ?? { color: v.color ?? '', size: v.size ?? '' }
+            return <div key={v.id}>
+              <span className="cv2-swatch" style={{ background: cleanHex(v.color_hex ?? '') }}/>
+              <input className="cv2-variant-attribute" aria-label={'Color ' + v.sku} placeholder="Color" value={edit.color} onChange={e => setVariantEdits(current => ({ ...current, [v.id]: { ...edit, color: e.target.value } }))}/>
+              <input className="cv2-variant-attribute" aria-label={'Talla ' + v.sku} placeholder="Talla" value={edit.size} onChange={e => setVariantEdits(current => ({ ...current, [v.id]: { ...edit, size: e.target.value } }))}/>
+              <code>{v.sku}</code>
+              <input className="cv2-variant-price" aria-label={'Precio USD ' + v.sku} type="number" min="0" step="0.01" value={variantPrices[v.id] ?? String(v.sale_price)} onChange={e => setVariantPrices(current => ({ ...current, [v.id]: e.target.value }))}/>
+              <button className="cv2-variant-save" type="button" disabled={saving} onClick={() => void saveVariant(v)}>Guardar</button>
+              <small>{v.is_active ? 'Activa' : 'Inactiva'}</small>
+            </div>
+          })}</div>
           <form className="cv2-add-variant" onSubmit={addVariant}>
             <strong>Añadir variante</strong>
             <input aria-label="Color de nueva variante" placeholder="Color (opcional)" value={newVariantColor} onChange={e => setNewVariantColor(e.target.value)}/>
