@@ -201,3 +201,90 @@ grant execute on function public.create_catalog_product(text, text, text, text, 
   to authenticated;
 
 commit;
+
+-- 4) Safe variant maintenance. Variants are never physically deleted here:
+-- historical inventory movements may reference them, so retire them instead.
+create or replace function public.update_catalog_variant(
+  p_variant_id uuid,
+  p_sale_price numeric,
+  p_is_active boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if p_sale_price is null or p_sale_price < 0 then
+    raise exception 'A non-negative sale price is required';
+  end if;
+  update public.product_variants
+     set sale_price = p_sale_price,
+         is_active = coalesce(p_is_active, is_active),
+         updated_at = now()
+   where id = p_variant_id;
+  if not found then
+    raise exception 'Variant not found';
+  end if;
+end;
+$$;
+
+revoke all on function public.update_catalog_variant(uuid, numeric, boolean)
+  from public, anon;
+grant execute on function public.update_catalog_variant(uuid, numeric, boolean)
+  to authenticated;
+
+create or replace function public.add_catalog_variant(
+  p_product_id uuid,
+  p_color text,
+  p_color_hex text,
+  p_size text,
+  p_sale_price numeric
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_variant_id uuid;
+  normalized_color text := nullif(trim(coalesce(p_color, '')), '');
+  normalized_size text := nullif(trim(coalesce(p_size, '')), '');
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if p_sale_price is null or p_sale_price < 0 then
+    raise exception 'A non-negative sale price is required';
+  end if;
+  if not exists (select 1 from public.products where id = p_product_id) then
+    raise exception 'Product not found';
+  end if;
+  if exists (
+    select 1 from public.product_variants pv
+     where pv.product_id = p_product_id
+       and lower(coalesce(pv.color, '')) = lower(coalesce(normalized_color, ''))
+       and lower(coalesce(pv.size, '')) = lower(coalesce(normalized_size, ''))
+  ) then
+    raise exception 'This color and size combination already exists';
+  end if;
+
+  insert into public.product_variants (
+    product_id, sku, color, color_hex, size, sale_price, is_active
+  ) values (
+    p_product_id, '', normalized_color,
+    nullif(trim(coalesce(p_color_hex, '')), ''),
+    normalized_size, p_sale_price, true
+  ) returning id into new_variant_id;
+
+  return new_variant_id;
+end;
+$$;
+
+revoke all on function public.add_catalog_variant(uuid, text, text, text, numeric)
+  from public, anon;
+grant execute on function public.add_catalog_variant(uuid, text, text, text, numeric)
+  to authenticated;
