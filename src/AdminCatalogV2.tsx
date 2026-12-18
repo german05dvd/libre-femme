@@ -164,7 +164,11 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       .select('id,name,slug,category,description,status,updated_at,product_variants(id,sku,size,color,color_hex,sale_price,is_active),product_images(id,product_id,variant_id,color_hex,storage_path,alt_text,position)')
       .order('updated_at', { ascending: false })
     if (loadError) setError('No se pudo cargar el catálogo: ' + loadError.message)
-    else setProducts((data ?? []) as Product[])
+    else {
+      const rows = (data ?? []) as Product[]
+      setProducts(rows)
+      setSelected(current => current ? rows.find(product => product.id === current.id) ?? current : null)
+    }
     setLoading(false)
   }, [])
 
