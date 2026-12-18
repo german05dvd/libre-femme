@@ -149,16 +149,16 @@ select ok((select count(*)=2 from public.inventory_movements im join public.purc
 -- Regression: the previous AdminPurchases screen creates lines without a
 -- sale-price snapshot. The receipt trigger must snapshot the current catalog
 -- price and preserve the old workflow during the transition.
+insert into public.purchases (supplier_id, reference, created_by)
+select supplier_id, 'LEGACY-ENTRY-002', 'a1000000-0000-4000-8000-000000000001'
+from entry_test_context;
+
 update entry_test_context
 set legacy_purchase_id = (
   select p.id
   from public.purchases p
-  where p.reference = 'LEGACY-ENTRY-001'
+  where p.reference = 'LEGACY-ENTRY-002'
 );
-
-insert into public.purchases (supplier_id, reference, created_by)
-select supplier_id, 'LEGACY-ENTRY-002', 'a1000000-0000-4000-8000-000000000001'
-from entry_test_context;
 
 insert into public.purchase_items (purchase_id, variant_id, quantity, unit_cost)
 select c.legacy_purchase_id, c.variant_a, 1, 7
