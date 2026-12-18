@@ -58,3 +58,12 @@ Construir un módulo de catálogo nuevo, independiente de la interfaz administra
 - No aplicar migraciones al proyecto Supabase de producción en esta fase de trabajo.
 - No cambiar el storefront ni sus contratos públicos sin pruebas de compatibilidad.
 - Todo el trabajo se mantiene en la rama `feature/admin-catalog-v2` para revisión antes de integrar.
+
+## Mantenimiento de variantes implementado en Fase 2
+
+- El precio de venta se edita por SKU mediante `update_catalog_variant`; el SKU y el producto propietario no son modificables desde esta operación.
+- Las nuevas combinaciones se agregan mediante `add_catalog_variant`, que valida el producto, precio y combinación color/talla, serializa altas concurrentes por producto y deja que el trigger asigne el SKU.
+- La matriz inicial también rechaza combinaciones color/talla duplicadas y limita una creación a 500 variantes.
+- No existe borrado físico de variantes en el panel. Cuando una variante deja de venderse, se desactiva; esto preserva referencias históricas de inventario.
+- La eliminación de fotos primero elimina el registro de catálogo y después el objeto de Storage. Si falla la limpieza de Storage, el panel informa que queda un archivo huérfano para limpieza posterior.
+- Los RPCs de mantenimiento exigen `public.is_admin()` y se conceden solo al rol autenticado; RLS sigue siendo una condición adicional para operaciones directas de tabla y Storage.
