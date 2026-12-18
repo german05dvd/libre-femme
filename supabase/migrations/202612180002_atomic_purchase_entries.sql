@@ -7,9 +7,9 @@ alter table public.purchase_items
 
 update public.purchase_items pi
 set unit_sale_price_usd = pv.sale_price
-from public.product_variants pv
-join public.purchases p on p.id = pi.purchase_id
+from public.product_variants pv, public.purchases p
 where pv.id = pi.variant_id
+  and p.id = pi.purchase_id
   and p.status in ('draft', 'ordered')
   and pi.unit_sale_price_usd is null;
 
