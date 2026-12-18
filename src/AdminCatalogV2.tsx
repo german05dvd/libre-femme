@@ -152,6 +152,11 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+  const [variantPrices, setVariantPrices] = useState<Record<string, string>>({})
+  const [newVariantColor, setNewVariantColor] = useState('')
+  const [newVariantHex, setNewVariantHex] = useState('#b78b79')
+  const [newVariantSize, setNewVariantSize] = useState('')
+  const [newVariantPrice, setNewVariantPrice] = useState('')
   const [imageScope, setImageScope] = useState<ImageScope>('product')
   const [imageColor, setImageColor] = useState('')
   const [imageVariant, setImageVariant] = useState('')
@@ -198,6 +203,43 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
     }).eq('id', selected.id)
     if (updateError) setError(updateError.message)
     else { setNotice('Datos del producto actualizados.'); await load(); setSelected(null) }
+    setSaving(false)
+  }
+
+  async function saveVariant(variant: Variant) {
+    if (!supabase) return
+    const rawPrice = variantPrices[variant.id] ?? String(variant.sale_price)
+    const price = Number(rawPrice)
+    if (!Number.isFinite(price) || price < 0) { setError('Introduce un precio válido en USD.'); return }
+    setSaving(true); setError(''); setNotice('')
+    const { error: saveError } = await supabase.rpc('update_catalog_variant', {
+      p_variant_id: variant.id, p_sale_price: price, p_is_active: variant.is_active,
+    })
+    if (saveError) setError('No se pudo actualizar la variante: ' + saveError.message)
+    else { setNotice('Precio actualizado.'); await load() }
+    setSaving(false)
+  }
+
+  async function addVariant(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !selected) return
+    if (!newVariantColor.trim() && !newVariantSize.trim()) { setError('Indica un color, una talla o ambos.'); return }
+    const price = Number(newVariantPrice)
+    if (!Number.isFinite(price) || price < 0) { setError('Introduce un precio válido en USD.'); return }
+    setSaving(true); setError(''); setNotice('')
+    const { error: addError } = await supabase.rpc('add_catalog_variant', {
+      p_product_id: selected.id,
+      p_color: newVariantColor.trim() || null,
+      p_color_hex: newVariantColor.trim() ? newVariantHex : null,
+      p_size: newVariantSize.trim() || null,
+      p_sale_price: price,
+    })
+    if (addError) setError('No se pudo añadir la variante: ' + addError.message)
+    else {
+      setNotice('Variante añadida con SKU generado por el servidor.')
+      setNewVariantColor(''); setNewVariantSize('')
+      await load()
+    }
     setSaving(false)
   }
 
@@ -287,7 +329,15 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
           <div className="cv2-wide"><button className="cv2-primary" disabled={saving}>Guardar datos</button></div>
         </form>
         <div className="cv2-detail-block"><div className="cv2-colors-head"><div><h3>Variantes</h3><p>Los SKU son permanentes y no se editan desde el panel.</p></div></div>
-          <div className="cv2-variant-table">{selected.product_variants.map(v => <div key={v.id}><span className="cv2-swatch" style={{ background: cleanHex(v.color_hex ?? '') }}/><strong>{v.color || 'Color único'} · {v.size || 'Talla única'}</strong><code>{v.sku}</code><span>{money.format(Number(v.sale_price))}</span><small>{v.is_active ? 'Activa' : 'Inactiva'}</small></div>)}</div>
+          <div className="cv2-variant-table">{selected.product_variants.map(v => <div key={v.id}><span className="cv2-swatch" style={{ background: cleanHex(v.color_hex ?? '') }}/><strong>{v.color || 'Color único'} · {v.size || 'Talla única'}</strong><code>{v.sku}</code><input className="cv2-variant-price" aria-label={'Precio USD ' + v.sku} type="number" min="0" step="0.01" value={variantPrices[v.id] ?? String(v.sale_price)} onChange={e => setVariantPrices(current => ({ ...current, [v.id]: e.target.value }))}/><button className="cv2-variant-save" type="button" disabled={saving} onClick={() => void saveVariant(v)}>Guardar</button><small>{v.is_active ? 'Activa' : 'Inactiva'}</small></div>)}</div>
+          <form className="cv2-add-variant" onSubmit={addVariant}>
+            <strong>Añadir variante</strong>
+            <input aria-label="Color de nueva variante" placeholder="Color (opcional)" value={newVariantColor} onChange={e => setNewVariantColor(e.target.value)}/>
+            <input aria-label="Talla de nueva variante" placeholder="Talla (opcional)" value={newVariantSize} onChange={e => setNewVariantSize(e.target.value)}/>
+            <label>Precio USD<input aria-label="Precio de nueva variante" type="number" min="0" step="0.01" value={newVariantPrice} onChange={e => setNewVariantPrice(e.target.value)} required/></label>
+            <button className="cv2-outline" type="submit" disabled={saving}>+ Añadir variante</button>
+            <small>El servidor asigna un SKU nuevo. Las variantes existentes no se eliminan.</small>
+          </form>
         </div>
         <div className="cv2-detail-block"><div className="cv2-colors-head"><div><h3>Fotografías</h3><p>Generales, compartidas por color o específicas de un SKU.</p></div></div>
           <div className="cv2-image-controls"><label>Alcance<select value={imageScope} onChange={e => setImageScope(e.target.value as ImageScope)}><option value="product">General del producto</option><option value="color">Compartida por color</option><option value="variant">Variante / SKU</option></select></label>
