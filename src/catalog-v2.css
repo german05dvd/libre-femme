@@ -51,3 +51,5 @@
 .cv2-add-variant label{display:flex;flex-direction:column;gap:5px;font-size:9px}
 .cv2-add-variant small{width:100%;color:#82766c;font-size:9px}
 @media(max-width:620px){.cv2-variant-price{width:80px}.cv2-add-variant>*{max-width:100%}}
+
+.cv2-variant-color{width:34px;height:34px;padding:3px;border:1px solid #e5ded5;background:#fffefa;cursor:pointer}
