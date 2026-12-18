@@ -266,15 +266,16 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       const next:PhotoDraft[]=[];const problems:string[]=[]
       for(const item of files){
         const basename=item.name.split('/').pop()??item.name
-        const match=basename.match(/^(.*?)(?:__(\d+))?\.(jpe?g|png|webp|avif)$/i)
+        const match=basename.match(/^(.*)__([0-9]+)\.(jpe?g|png|webp|avif)$/i)??basename.match(/^(.*)\.(jpe?g|png|webp|avif)$/i)
         if(!match)continue
         const sku=match[1].trim().toLowerCase()
         const variant=variants.find(v=>v.sku.toLowerCase()===sku)
         if(!variant?.products){problems.push(basename+': SKU no encontrado.');continue}
         if(item.blob.size===0||item.blob.size>25*1024*1024){problems.push(basename+': tamaño vacío o superior a 25 MB.');continue}
-        const ext=match[3].toLowerCase()
+        const ext=(match[3]??match[2]).toLowerCase()
+        const sequence=match[3]?Number(match[2]):1
         const mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/'+ext
-        next.push({name:basename,sku:variant.sku,variantId:variant.id,productId:variant.products.id,blob:new Blob([item.blob],{type:mime}),sequence:Number(match[2]??1)})
+        next.push({name:basename,sku:variant.sku,variantId:variant.id,productId:variant.products.id,blob:new Blob([item.blob],{type:mime}),sequence})
       }
       next.sort((a,b)=>a.sku.localeCompare(b.sku)||a.sequence-b.sequence||a.name.localeCompare(b.name))
       setPhotoPreview(next);setPhotoErrors(problems)
