@@ -62,7 +62,7 @@ update public.orders set status='pending'
 where id=(select order_id from sales_test_context);
 select public.confirm_order(order_id) from sales_test_context;
 
-select plan(16);
+select plan(15);
 
 select is((select quantity_on_hand from public.inventory_stock where variant_id=(select variant_id from sales_test_context)), 3, 'confirmation deducts the exact sold quantity');
 select is((select status from public.orders where id=(select order_id from sales_test_context)), 'confirmed', 'order reaches confirmed state only after movements are recorded');
