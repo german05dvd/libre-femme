@@ -74,7 +74,7 @@ set purchase_id = public.save_purchase_entry(
   (select expenses from entry_test_payload)
 );
 
-select plan(12);
+select plan(13);
 
 select ok((select status='draft' from public.purchases p join entry_test_context c on c.purchase_id=p.id),
   'save RPC creates a draft purchase');
@@ -132,14 +132,16 @@ select ok((select status='received' from public.purchases p join entry_test_cont
   'receipt RPC transitions the purchase to received');
 select ok((select count(*)=2 from public.inventory_movements im join public.purchase_items pi on pi.id=im.source_purchase_item_id join entry_test_context c on c.purchase_id=pi.purchase_id),
   'receipt creates exactly one immutable stock movement per purchase line');
-select ok((select count(*)=2 from public.inventory_cost_layers l join public.purchase_items pi on pi.id=l.source_movement_id join entry_test_context c on c.purchase_id=pi.purchase_id),
-  'receipt creates one FIFO cost layer per purchase line');
+select ok((select count(*)=2 and sum(l.unit_cost_usd)=36 from public.inventory_cost_layers l join public.inventory_movements im on im.id=l.source_movement_id join public.purchase_items pi on pi.id=im.source_purchase_item_id join entry_test_context c on c.purchase_id=pi.purchase_id),
+  'FIFO layers include the exact landed unit costs after expense allocation');
 select ok((select sum(allocated_cost_usd)=8 from public.purchase_items pi join entry_test_context c on c.purchase_id=pi.purchase_id),
   'allocated additional costs reconcile exactly to the expense total');
 select ok((select v.sale_price=30 from public.product_variants v join entry_test_context c on c.variant_a=v.id),
   'receipt applies the sale price snapshot to the first variant');
 select ok((select s.quantity_on_hand=2 from public.inventory_stock s join entry_test_context c on c.variant_a=s.variant_id),
   'receipt updates the stock balance for the first variant');
+select ok((select v.sale_price=40 from public.product_variants v join entry_test_context c on c.variant_b=v.id),
+  'receipt applies the sale price snapshot to the second variant');
 select ok((select count(*)=2 from public.inventory_movements im join public.purchase_items pi on pi.id=im.source_purchase_item_id join entry_test_context c on c.purchase_id=pi.purchase_id),
   'repeating receipt confirmation does not duplicate stock movements');
 
