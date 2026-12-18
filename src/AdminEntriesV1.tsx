@@ -26,7 +26,7 @@ type PhotoDraft = { name: string; sku: string; variantId: string; productId: str
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const localDate = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-') }
 const makeExpense = (): ExpenseDraft => ({ id: crypto.randomUUID(), category: 'freight', description: '', amount: '', method: 'weight' })
-const cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+const normalizeImportNumber = (value: string) => {\n  const raw=value.trim().replace(/\\s/g,'')\n  if(raw.includes(',')&&!raw.includes('.')) return raw.replace(',','.')\n  if(raw.includes(',')&&raw.includes('.')) return raw.lastIndexOf(',')>raw.lastIndexOf('.')?raw.replace(/\\./g,'').replace(',','.'):raw.replace(/,/g,'')\n  return raw\n}\nconst cleanNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
 
 function EntriesLogin({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('')
@@ -238,7 +238,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       for(let row=0;row<data.rows.length;row++){
         const values=data.rows[row];const sku=(values[skuIndex]??'').trim()
         const variant=variants.find(v=>v.sku.toLowerCase()===sku.toLowerCase())
-        const qty=values[qtyIndex]??'',cost=values[costIndex]??'',price=priceIndex<0?'':(values[priceIndex]??'')
+        const qty=normalizeImportNumber(values[qtyIndex]??''),cost=normalizeImportNumber(values[costIndex]??''),price=priceIndex<0?'':normalizeImportNumber(values[priceIndex]??'')
         if(seen.has(sku.toLowerCase())){problems.push('Fila '+(row+2)+': SKU repetido en el archivo ('+sku+').');continue}
         seen.add(sku.toLowerCase())
         if(!variant?.products){problems.push('Fila '+(row+2)+': SKU no encontrado ('+sku+').');continue}
