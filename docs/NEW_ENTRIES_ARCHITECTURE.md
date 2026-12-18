@@ -33,7 +33,7 @@ Crear un flujo de recepción de mercancía desde cero, pensado para registrar mu
 - Los triggers existentes siguen siendo responsables de distribución de gastos, movimientos inmutables, saldo de inventario y FIFO.
 - Un error en precio, distribución, movimiento o FIFO revierte la transacción completa.
 - Los borradores pueden editarse; las entradas recibidas/canceladas son inmutables. Las correcciones futuras se registrarán como movimientos inversos.
-- No se modifica la tienda pública ni se reemplaza el módulo legacy durante la transición.
+- No se modifica la tienda pública ni se reemplaza el módulo legacy durante la transición. Para compras creadas por la pantalla antigua, el trigger captura el precio vigente al recibirlas si la línea no trae snapshot; la pantalla nueva siempre envía el precio elegido.
 
 ## Criterios de aceptación
 
