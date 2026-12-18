@@ -218,6 +218,9 @@ commit;
 -- historical inventory movements may reference them, so retire them instead.
 create or replace function public.update_catalog_variant(
   p_variant_id uuid,
+  p_color text,
+  p_color_hex text,
+  p_size text,
   p_sale_price numeric,
   p_is_active boolean
 )
@@ -226,6 +229,10 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  variant_product_id uuid;
+  normalized_color text := nullif(trim(coalesce(p_color, '')), '');
+  normalized_size text := nullif(trim(coalesce(p_size, '')), '');
 begin
   if not public.is_admin() then
     raise exception 'Administrator access required' using errcode = '42501';
@@ -233,20 +240,37 @@ begin
   if p_sale_price is null or p_sale_price < 0 then
     raise exception 'A non-negative sale price is required';
   end if;
-  update public.product_variants
-     set sale_price = p_sale_price,
-         is_active = coalesce(p_is_active, is_active),
-         updated_at = now()
+  select product_id into variant_product_id
+    from public.product_variants
    where id = p_variant_id;
   if not found then
     raise exception 'Variant not found';
   end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(variant_product_id::text, 0));
+  if exists (
+    select 1 from public.product_variants pv
+     where pv.product_id = variant_product_id
+       and pv.id <> p_variant_id
+       and lower(coalesce(pv.color, '')) = lower(coalesce(normalized_color, ''))
+       and lower(coalesce(pv.size, '')) = lower(coalesce(normalized_size, ''))
+  ) then
+    raise exception 'This color and size combination already exists';
+  end if;
+
+  update public.product_variants
+     set color = normalized_color,
+         color_hex = case when normalized_color is null then null else nullif(trim(coalesce(p_color_hex, '')), '') end,
+         size = normalized_size,
+         sale_price = p_sale_price,
+         is_active = coalesce(p_is_active, is_active),
+         updated_at = now()
+   where id = p_variant_id;
 end;
 $$;
-
-revoke all on function public.update_catalog_variant(uuid, numeric, boolean)
+revoke all on function public.update_catalog_variant(uuid, text, text, text, numeric, boolean)
   from public, anon;
-grant execute on function public.update_catalog_variant(uuid, numeric, boolean)
+grant execute on function public.update_catalog_variant(uuid, text, text, text, numeric, boolean)
   to authenticated;
 
 create or replace function public.add_catalog_variant(
