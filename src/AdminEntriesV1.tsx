@@ -341,6 +341,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       <div className="ev1-account"><span>{email}</span><button onClick={()=>void signOut()}>Salir</button></div>
     </header>
     <section className="ev1-intro"><div><span className="ev1-kicker">OPERACIONES · INVENTARIO DE ENTRADA</span><h1>Entradas de mercancía.</h1><p>Registra cada lote por variante, con coste real, precio de venta y gastos asociados.</p></div><button className="ev1-button ev1-button-light" onClick={resetEntry}>＋ Nueva entrada</button></section>
+    {loading && <div className="ev1-alert" role="status">Cargando catálogo, proveedores e historial…</div>}
     {(error||notice) && <div className={error?'ev1-alert ev1-alert-error':'ev1-alert'} role="status">{error||notice}</div>}
     {importSummary && <p className="ev1-summary-note">{importSummary}</p>}
     <section className="ev1-metrics">
