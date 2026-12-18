@@ -47,16 +47,26 @@ begin
     raise exception 'Administrator access required' using errcode = '42501';
   end if;
 
-  if p_items is null or jsonb_typeof(p_items) is distinct from 'array'
-     or jsonb_array_length(p_items) = 0 then
+  if p_items is null then
+    raise exception 'Add at least one product variant to the entry';
+  end if;
+  if jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'Purchase lines must be a JSON array';
+  end if;
+  if jsonb_array_length(p_items) = 0 then
     raise exception 'Add at least one product variant to the entry';
   end if;
   if jsonb_array_length(p_items) > 2000 then
     raise exception 'An entry cannot contain more than 2000 variant lines';
   end if;
-  if p_expenses is null or jsonb_typeof(p_expenses) is distinct from 'array'
-     or jsonb_array_length(p_expenses) > 200 then
-    raise exception 'Invalid expenses list';
+  if p_expenses is null then
+    raise exception 'Expenses must be a JSON array';
+  end if;
+  if jsonb_typeof(p_expenses) is distinct from 'array' then
+    raise exception 'Expenses must be a JSON array';
+  end if;
+  if jsonb_array_length(p_expenses) > 200 then
+    raise exception 'An entry cannot contain more than 200 expenses';
   end if;
 
   if exists (
