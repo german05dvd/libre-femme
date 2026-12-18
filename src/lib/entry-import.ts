@@ -122,6 +122,6 @@ export async function readZipFiles(file: File): Promise<ZipFile[]> {
   const entries = await unzip(file)
   return [...entries.entries()].filter(([name]) => !name.startsWith('__MACOSX/')).map(([name, bytes]) => ({
     name,
-    blob: new Blob([bytes]),
+    blob: new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]),
   }))
 }
