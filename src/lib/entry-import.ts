@@ -15,12 +15,17 @@ async function unzip(file: File): Promise<Map<string, Uint8Array>> {
   if (end < 0) throw new Error('El archivo no contiene un ZIP válido.')
   const entries = view.getUint16(end + 10, true)
   let cursor = view.getUint32(end + 16, true)
+  if (entries > 1500) throw new Error('El ZIP contiene demasiados archivos.')
   const result = new Map<string, Uint8Array>()
+  let totalUncompressed = 0
   for (let i = 0; i < entries; i++) {
     if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('La estructura del ZIP está dañada.')
     const flags = view.getUint16(cursor + 8, true)
     const method = view.getUint16(cursor + 10, true)
     const compressedSize = view.getUint32(cursor + 20, true)
+    const uncompressedSize = view.getUint32(cursor + 24, true)
+    totalUncompressed += uncompressedSize
+    if (uncompressedSize > 30 * 1024 * 1024 || totalUncompressed > 250 * 1024 * 1024) throw new Error('El ZIP supera el límite seguro de tamaño descomprimido.')
     const nameLength = view.getUint16(cursor + 28, true)
     const extraLength = view.getUint16(cursor + 30, true)
     const commentLength = view.getUint16(cursor + 32, true)
@@ -37,7 +42,8 @@ async function unzip(file: File): Promise<Map<string, Uint8Array>> {
     let content: Uint8Array
     if (method === 0) content = compressed
     else if (method === 8) {
-      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+      const compressedBuffer = compressed.buffer.slice(compressed.byteOffset, compressed.byteOffset + compressed.byteLength) as ArrayBuffer
+      const stream = new Blob([compressedBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw' as CompressionFormat))
       content = new Uint8Array(await new Response(stream).arrayBuffer())
     } else throw new Error('El ZIP usa un método de compresión no compatible.')
     result.set(name, content)
@@ -96,11 +102,11 @@ export async function parseXlsx(file: File): Promise<TabularData> {
   const sheetBytes = files.get(sheetPath)
   if (!sheetBytes) throw new Error('No se pudo leer la primera hoja del Excel.')
   const sharedBytes = files.get('xl/sharedStrings.xml')
-  const shared = sharedBytes ? [...new DOMParser().parseFromString(decode(sharedBytes), 'application/xml').getElementsByTagName('si')].map(node => node.textContent ?? '') : []
+  const shared = sharedBytes ? Array.from(new DOMParser().parseFromString(decode(sharedBytes), 'application/xml').getElementsByTagName('si')).map(node => node.textContent ?? '') : []
   const xml = new DOMParser().parseFromString(decode(sheetBytes), 'application/xml')
-  const rows = [...xml.getElementsByTagName('row')].map(rowNode => {
+  const rows = Array.from(xml.getElementsByTagName('row')).map(rowNode => {
     const cells: string[] = []
-    for (const cell of [...rowNode.getElementsByTagName('c')]) {
+    for (const cell of Array.from(rowNode.getElementsByTagName('c'))) {
       const index = columnIndex(cell.getAttribute('r') ?? 'A1')
       const type = cell.getAttribute('t')
       const value = cell.getElementsByTagName('v')[0]?.textContent ?? ''
