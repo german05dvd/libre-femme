@@ -1,6 +1,9 @@
 -- LIBRE femme — bounded aggregate for exact finance dashboard totals (Phase 5)
 begin;
 
+create index if not exists orders_confirmed_at_finance_idx
+  on public.orders(confirmed_at desc) where status = 'confirmed';
+
 create or replace function public.admin_financial_summary(
   p_start_date date,
   p_end_date date
