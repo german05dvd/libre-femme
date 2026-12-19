@@ -1,0 +1,16 @@
+begin;
+select plan(12);
+select has_view('public','admin_financial_sales','financial sales view exists');
+select has_view('public','admin_financial_purchases','financial purchases view exists');
+select has_view('public','admin_financial_inventory','financial inventory view exists');
+select has_column('public','admin_financial_sales','gross_sales_usd');
+select has_column('public','admin_financial_sales','returned_sales_usd');
+select has_column('public','admin_financial_sales','net_sales_usd');
+select has_column('public','admin_financial_sales','original_fifo_cost_usd');
+select has_column('public','admin_financial_sales','net_cost_of_sales_usd');
+select has_column('public','admin_financial_sales','gross_profit_usd');
+select has_column('public','admin_financial_purchases','landed_cost_usd');
+select has_column('public','admin_financial_inventory','inventory_value_usd');
+select ok(not has_table_privilege('anon','public.admin_financial_sales','select'), 'anonymous role cannot read financial sales');
+select * from finish();
+rollback;
