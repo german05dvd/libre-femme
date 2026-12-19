@@ -55,10 +55,13 @@ select public.create_inventory_return(
 
 insert into public.purchases(reference,purchase_date,status,created_by)
 values ('FINANCE-PG-001',current_date,'draft','b5000000-0000-4000-8000-000000000001');
-insert into public.purchase_items(purchase_id,variant_id,quantity,unit_cost,allocated_cost_usd,unit_sale_price_usd)
-select p.id,c.variant_id,3,8,6,25
+insert into public.purchase_items(purchase_id,variant_id,quantity,unit_cost,unit_sale_price_usd)
+select p.id,c.variant_id,3,8,25
 from public.purchases p cross join finance_test_context c
 where p.reference='FINANCE-PG-001';
+insert into public.purchase_expenses(purchase_id,category,description,amount_usd,allocation_method)
+select id,'other','Finance test freight',6,'quantity'
+from public.purchases where reference='FINANCE-PG-001';
 update public.purchases set status='ordered' where reference='FINANCE-PG-001';
 update public.purchases set status='received' where reference='FINANCE-PG-001';
 
