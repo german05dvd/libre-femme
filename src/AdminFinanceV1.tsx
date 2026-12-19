@@ -50,7 +50,8 @@ type Inventory = {
 }
 type Tab = 'sales' | 'purchases' | 'inventory'
 
-const dateExclusive = (date: string) => new Date(Date.parse(date + 'T00:00:00.000Z') + 86_400_000).toISOString()\nconst money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
+const dateExclusive = (date: string) => new Date(Date.parse(date + 'T00:00:00.000Z') + 86_400_000).toISOString()
+const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const localDate = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const firstOfMonth = () => { const d = new Date(); return localDate(new Date(d.getFullYear(), d.getMonth(), 1)) }
 const today = () => localDate(new Date())
