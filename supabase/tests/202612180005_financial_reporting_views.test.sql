@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(14);
 select has_view('public','admin_financial_sales','financial sales view exists');
 select has_view('public','admin_financial_purchases','financial purchases view exists');
 select has_view('public','admin_financial_inventory','financial inventory view exists');
@@ -12,5 +12,7 @@ select has_column('public','admin_financial_sales','gross_profit_usd');
 select has_column('public','admin_financial_purchases','landed_cost_usd');
 select has_column('public','admin_financial_inventory','inventory_value_usd');
 select ok(not has_table_privilege('anon','public.admin_financial_sales','select'), 'anonymous role cannot read financial sales');
+select has_function('public','admin_financial_summary',array['date','date'],'bounded financial summary RPC exists');
+select ok(not has_function_privilege('anon','public.admin_financial_summary(date,date)','execute'), 'anonymous role cannot execute financial summary RPC');
 select * from finish();
 rollback;
