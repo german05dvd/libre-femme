@@ -173,6 +173,7 @@ export default function AdminFinanceV1() {
     {(error || notice) && <p className={error ? 'admin-feedback admin-feedback-error' : 'admin-feedback'} role="status">{error || notice}</p>}
     {summary && <>
       <section className="fin1-metrics">
+        <article><span>Ventas brutas</span><strong>{money(summary.gross_sales_usd)}</strong><small>Antes de devoluciones</small></article>
         <article><span>Ventas netas</span><strong>{money(summary.net_sales_usd)}</strong><small>{summary.confirmed_orders} ventas confirmadas · periodo</small></article>
         <article><span>Margen bruto</span><strong>{money(summary.gross_profit_usd)}</strong><small>Tras devoluciones y coste FIFO</small></article>
         <article><span>Coste de ventas neto</span><strong>{money(summary.net_cost_of_sales_usd)}</strong><small>Coste histórico FIFO</small></article>
