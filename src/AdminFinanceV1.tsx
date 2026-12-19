@@ -50,7 +50,7 @@ type Inventory = {
 }
 type Tab = 'sales' | 'purchases' | 'inventory'
 
-const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
+const dateExclusive = (date: string) => new Date(Date.parse(date + 'T00:00:00.000Z') + 86_400_000).toISOString()\nconst money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const localDate = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const firstOfMonth = () => { const d = new Date(); return localDate(new Date(d.getFullYear(), d.getMonth(), 1)) }
 const today = () => localDate(new Date())
@@ -126,7 +126,7 @@ export default function AdminFinanceV1() {
     setLoading(true); setError(''); setNotice('')
     const [summaryResult, salesResult, purchaseResult, inventoryResult] = await Promise.all([
       supabase.rpc('admin_financial_summary', { p_start_date: startDate, p_end_date: endDate }),
-      supabase.from('admin_financial_sales').select('*').gte('confirmed_at', startDate).lt('confirmed_at', endDate + 'T23:59:59.999Z').order('confirmed_at', { ascending: false }).limit(500),
+      supabase.from('admin_financial_sales').select('*').gte('confirmed_at', startDate).lt('confirmed_at', dateExclusive(endDate)).order('confirmed_at', { ascending: false }).limit(500),
       supabase.from('admin_financial_purchases').select('*').gte('purchase_date', startDate).lte('purchase_date', endDate).order('purchase_date', { ascending: false }).limit(500),
       supabase.from('admin_financial_inventory').select('*').order('inventory_value_usd', { ascending: false }).limit(500),
     ])
