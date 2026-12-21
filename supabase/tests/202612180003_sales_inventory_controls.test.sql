@@ -22,12 +22,12 @@ select ok(has_table_privilege('authenticated','public.inventory_returns','SELECT
 select ok(has_table_privilege('authenticated','public.inventory_return_items','SELECT'),'admins can query return lines through RLS');
 select ok(has_table_privilege('authenticated','public.inventory_adjustments','SELECT'),'admins can query adjustments through RLS');
 
-select ok((select prosecdef from pg_proc where oid='public.create_inventory_return(uuid,jsonb,text)'::regprocedure),'return RPC is SECURITY DEFINER');
+select ok((select prosecdef from pg_proc where oid='public.create_inventory_return(uuid,uuid,jsonb,text)'::regprocedure),'return RPC is SECURITY DEFINER');
 select ok((select prosecdef from pg_proc where oid='public.record_inventory_adjustment(uuid,uuid,text,integer,numeric,text)'::regprocedure),'adjustment RPC is SECURITY DEFINER');
-select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.create_inventory_return(uuid,jsonb,text)'::regprocedure),'return RPC has an empty search_path');
+select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.create_inventory_return(uuid,uuid,jsonb,text)'::regprocedure),'return RPC has an empty search_path');
 select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.record_inventory_adjustment(uuid,uuid,text,integer,numeric,text)'::regprocedure),'adjustment RPC has an empty search_path');
 
-select ok(not has_function_privilege('anon','public.create_inventory_return(uuid,jsonb,text)','EXECUTE'),'anon cannot execute return RPC');
+select ok(not has_function_privilege('anon','public.create_inventory_return(uuid,uuid,jsonb,text)','EXECUTE'),'anon cannot execute return RPC');
 select ok(not has_function_privilege('anon','public.record_inventory_adjustment(uuid,uuid,text,integer,numeric,text)','EXECUTE'),'anon cannot execute adjustment RPC');
 
 select * from finish();
