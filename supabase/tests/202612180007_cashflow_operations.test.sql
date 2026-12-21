@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(34);
 
 select has_table('public','financial_accounts','financial accounts table exists');
 select has_table('public','customer_payments','customer payments table exists');
@@ -51,26 +51,38 @@ update cashflow_fixture set order_id=(select order_id from oi);
 update public.orders set status='pending' where id=(select order_id from cashflow_fixture);
 select public.confirm_order(order_id) from cashflow_fixture;
 
-update cashflow_fixture set payment_id=public.record_customer_payment(gen_random_uuid(),order_id,account_id,30,current_date,'cash','PAY-1',null);
+update cashflow_fixture set payment_id=public.record_customer_payment('b6100000-0000-4000-8000-000000000001',order_id,account_id,30,current_date,'cash','PAY-1',null);
+select public.record_customer_payment('b6100000-0000-4000-8000-000000000001',order_id,account_id,30,current_date,'cash','PAY-1',null) from cashflow_fixture;
+select is((select count(*) from public.customer_payments where request_id='b6100000-0000-4000-8000-000000000001'),1::bigint,'payment retry returns the original payment');
 select public.record_customer_payment(gen_random_uuid(),order_id,account_id,20,current_date,'bank_transfer','PAY-2',null)
 from cashflow_fixture;
 select is((select collected_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),50::numeric,'two partial payments are aggregated');
 select is((select amount_due_usd-collected_usd+refunded_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),0::numeric,'fully collected order has no outstanding balance');
 
-select public.record_customer_refund(gen_random_uuid(),payment_id,10,current_date,'Partial refund test') from cashflow_fixture;
+select public.record_customer_refund('b6100000-0000-4000-8000-000000000002',payment_id,10,current_date,'Partial refund test') from cashflow_fixture;
+select public.record_customer_refund('b6100000-0000-4000-8000-000000000002',payment_id,10,current_date,'Partial refund test') from cashflow_fixture;
+select is((select count(*) from public.customer_refunds where request_id='b6100000-0000-4000-8000-000000000002'),1::bigint,'refund retry returns the original refund');
 select is((select refunded_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),10::numeric,'refund is recorded separately from inventory returns');
 select is((select balance_usd from public.admin_cashflow_accounts where id=(select account_id from cashflow_fixture)),140::numeric,'account balance reflects opening balance, payments and refund');
 
-select public.record_operating_expense(gen_random_uuid(),'software','Cashflow test software',40,current_date,null,'Test supplier','EXP-1');
+select public.record_operating_expense('b6100000-0000-4000-8000-000000000003','software','Cashflow test software',40,current_date,null,'Test supplier','EXP-1');
+select public.record_operating_expense('b6100000-0000-4000-8000-000000000003','software','Cashflow test software',40,current_date,null,'Test supplier','EXP-1');
+select is((select count(*) from public.operating_expenses where request_id='b6100000-0000-4000-8000-000000000003'),1::bigint,'expense retry returns the original expense');
 update cashflow_fixture set expense_id=(select id from public.operating_expenses where reference='EXP-1');
-select public.pay_operating_expense(gen_random_uuid(),expense_id,account_id,15,current_date,'cash','EXP-PAY-1') from cashflow_fixture;
+select public.pay_operating_expense('b6100000-0000-4000-8000-000000000004',expense_id,account_id,15,current_date,'cash','EXP-PAY-1') from cashflow_fixture;
+select public.pay_operating_expense('b6100000-0000-4000-8000-000000000004',expense_id,account_id,15,current_date,'cash','EXP-PAY-1') from cashflow_fixture;
+select is((select count(*) from public.expense_payments where request_id='b6100000-0000-4000-8000-000000000004'),1::bigint,'expense payment retry returns the original payment');
 select is((select paid_usd from public.admin_cashflow_expenses where id=(select expense_id from cashflow_fixture)),15::numeric,'expense payments can be partial');
 select is((select outstanding_usd from public.admin_cashflow_expenses where id=(select expense_id from cashflow_fixture)),25::numeric,'expense outstanding balance is derived');
 
-select public.transfer_financial_funds(gen_random_uuid(),account_id,second_account_id,10,current_date) from cashflow_fixture;
+select public.transfer_financial_funds('b6100000-0000-4000-8000-000000000005',account_id,second_account_id,10,current_date) from cashflow_fixture;
+select public.transfer_financial_funds('b6100000-0000-4000-8000-000000000005',account_id,second_account_id,10,current_date) from cashflow_fixture;
+select is((select count(*) from public.cash_movements where source_type='transfer' and source_id='b6100000-0000-4000-8000-000000000005'),2::bigint,'transfer retry preserves exactly two paired movements');
 select is((select sum(balance_usd) from public.admin_cashflow_accounts),125::numeric,'balanced transfer does not change consolidated cash');
 select ok((select count(*)=2 from public.cash_movements where source_type='transfer'),'transfer writes paired ledger movements');
-select public.record_cash_reconciliation(gen_random_uuid(),account_id,current_date,current_date,110,'Cashflow reconciliation test') from cashflow_fixture;
+select public.record_cash_reconciliation('b6100000-0000-4000-8000-000000000006',account_id,current_date,current_date,110,'Cashflow reconciliation test') from cashflow_fixture;
+select public.record_cash_reconciliation('b6100000-0000-4000-8000-000000000006',account_id,current_date,current_date,110,'Cashflow reconciliation test') from cashflow_fixture;
+select is((select count(*) from public.cash_reconciliations where request_id='b6100000-0000-4000-8000-000000000006'),1::bigint,'reconciliation retry returns the original record');
 select is((select difference_usd from public.cash_reconciliations where notes='Cashflow reconciliation test'),-5::numeric,'reconciliation records statement minus ledger difference');
 
 select throws_ok(
