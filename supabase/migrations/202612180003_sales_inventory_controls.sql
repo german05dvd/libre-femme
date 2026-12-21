@@ -5,6 +5,8 @@ begin;
 create table public.inventory_returns (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id) on delete restrict,
+  request_id uuid unique,
+  request_payload jsonb,
   notes text,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
@@ -38,6 +40,7 @@ create table public.inventory_adjustments (
 );
 
 create or replace function public.create_inventory_return(
+  p_request_id uuid,
   p_order_id uuid,
   p_items jsonb,
   p_notes text default null
@@ -56,9 +59,14 @@ declare
   v_quantity integer;
   v_cost numeric(14,4);
   v_movement_id uuid;
+  v_existing_payload jsonb;
+  v_request_payload jsonb;
 begin
   if not public.is_admin() then
     raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if p_request_id is null then
+    raise exception 'A return request id is required';
   end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'At least one returned order line is required';
@@ -73,14 +81,29 @@ begin
     raise exception 'An order line can only appear once per return';
   end if;
 
+  v_request_payload := jsonb_build_object(
+    'order_id', p_order_id,
+    'items', p_items,
+    'notes', nullif(trim(coalesce(p_notes, '')), '')
+  );
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
+  select r.id, r.request_payload into v_return_id, v_existing_payload
+  from public.inventory_returns r where r.request_id = p_request_id;
+  if found then
+    if v_existing_payload is distinct from v_request_payload then
+      raise exception 'This return request id was already used with different data';
+    end if;
+    return v_return_id;
+  end if;
+
   select o.status into v_order_status
   from public.orders o where o.id = p_order_id for update;
   if v_order_status is distinct from 'confirmed' then
     raise exception 'Only confirmed orders can be returned';
   end if;
 
-  insert into public.inventory_returns(order_id, notes, created_by)
-  values (p_order_id, nullif(trim(coalesce(p_notes, '')), ''), (select auth.uid()))
+  insert into public.inventory_returns(order_id, request_id, request_payload, notes, created_by)
+  values (p_order_id, p_request_id, v_request_payload, nullif(trim(coalesce(p_notes, '')), ''), (select auth.uid()))
   returning id into v_return_id;
 
   for v_item in select value from jsonb_array_elements(p_items)
