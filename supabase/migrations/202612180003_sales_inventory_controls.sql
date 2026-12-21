@@ -246,8 +246,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_inventory_return(uuid, jsonb, text) from public, anon;
-grant execute on function public.create_inventory_return(uuid, jsonb, text) to authenticated;
+revoke all on function public.create_inventory_return(uuid, uuid, jsonb, text) from public, anon;
+grant execute on function public.create_inventory_return(uuid, uuid, jsonb, text) to authenticated;
 revoke all on function public.record_inventory_adjustment(uuid, uuid, text, integer, numeric, text) from public, anon;
 grant execute on function public.record_inventory_adjustment(uuid, uuid, text, integer, numeric, text) to authenticated;
 
