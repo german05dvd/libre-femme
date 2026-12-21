@@ -146,8 +146,9 @@ begin
     from public.inventory_returns ir join public.inventory_return_items iri on iri.return_id=ir.id
     join public.order_items oi2 on oi2.id=iri.order_item_id where ir.order_id=p_order_id
   ),0),0)::numeric(14,2) into v_due from public.order_items oi where oi.order_id=p_order_id;
-  select coalesce(sum(cp.amount_usd),0)-coalesce(sum(r.amount_usd),0) into v_paid
-  from public.customer_payments cp left join public.customer_refunds r on r.payment_id=cp.id where cp.order_id=p_order_id;
+  select coalesce((select sum(cp.amount_usd) from public.customer_payments cp where cp.order_id=p_order_id),0)
+    - coalesce((select sum(r.amount_usd) from public.customer_refunds r join public.customer_payments cp on cp.id=r.payment_id where cp.order_id=p_order_id),0)
+    into v_paid;
   if coalesce(v_paid,0)+round(p_amount_usd,2)>v_due then raise exception 'Payment exceeds the outstanding order balance'; end if;
   insert into public.customer_payments(request_id,account_id,order_id,amount_usd,payment_date,method,reference,notes,created_by)
   values(p_request_id,p_account_id,p_order_id,round(p_amount_usd,2),p_payment_date,p_method,nullif(trim(coalesce(p_reference,'')),''),nullif(trim(coalesce(p_notes,'')),''),(select auth.uid()))
@@ -234,6 +235,23 @@ begin
          (p_to_account_id,'in',round(p_amount_usd,2),'transfer',p_request_id,v_group,p_transfer_date,(select auth.uid()));
   return v_group;
 end $$;
+
+create or replace function public.prevent_financial_history_mutation()
+returns trigger language plpgsql set search_path = '' as $
+begin
+  raise exception 'Financial history is append-only; record a compensating transaction instead';
+end $;
+
+create trigger customer_payments_append_only before update or delete on public.customer_payments
+for each row execute function public.prevent_financial_history_mutation();
+create trigger customer_refunds_append_only before update or delete on public.customer_refunds
+for each row execute function public.prevent_financial_history_mutation();
+create trigger operating_expenses_append_only before update or delete on public.operating_expenses
+for each row execute function public.prevent_financial_history_mutation();
+create trigger expense_payments_append_only before update or delete on public.expense_payments
+for each row execute function public.prevent_financial_history_mutation();
+create trigger cash_movements_append_only before update or delete on public.cash_movements
+for each row execute function public.prevent_financial_history_mutation();
 
 create or replace view public.admin_cashflow_accounts as
 select a.id,a.name,a.account_type,a.opening_balance_usd,a.is_active,
