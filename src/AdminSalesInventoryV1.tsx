@@ -56,6 +56,7 @@ export default function AdminSalesInventoryV1() {
   const [adjustNote, setAdjustNote] = useState('')
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({})
   const [returnNotes, setReturnNotes] = useState<Record<string, string>>({})
+  const [returnRequestIds, setReturnRequestIds] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -156,11 +157,18 @@ export default function AdminSalesInventoryV1() {
     const items = order.order_items.map(item => ({ order_item_id: item.id, quantity: Number(returnQuantities[item.id] || 0) })).filter(item => item.quantity > 0)
     if (!items.length || items.some(item => !Number.isInteger(item.quantity))) { setError('Indica al menos una cantidad entera para devolver.'); return }
     if (!window.confirm('¿Registrar la devolución? Se añadirá un movimiento compensatorio y se conservará la venta original.')) return
+    const requestId = returnRequestIds[order.id] ?? crypto.randomUUID()
+    setReturnRequestIds(old => ({ ...old, [order.id]: requestId }))
     setBusy('return-' + order.id); setError(''); setNotice('')
-    const { error: e } = await supabase.rpc('create_inventory_return', { p_order_id: order.id, p_items: items, p_notes: returnNotes[order.id] || null })
+    const { error: e } = await supabase.rpc('create_inventory_return', { p_request_id: requestId, p_order_id: order.id, p_items: items, p_notes: returnNotes[order.id] || null })
     setBusy('')
     if (e) setError('No se pudo registrar la devolución: ' + e.message)
-    else { setNotice('Devolución registrada y stock repuesto con coste histórico.'); setReturnQuantities({}); await load() }
+    else {
+      setNotice('Devolución registrada y stock repuesto con coste histórico.')
+      setReturnQuantities({})
+      setReturnRequestIds(old => { const next = { ...old }; delete next[order.id]; return next })
+      await load()
+    }
   }
 
   async function adjustInventory(event: FormEvent) {
