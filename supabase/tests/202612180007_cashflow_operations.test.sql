@@ -78,7 +78,7 @@ select throws_ok(
   'P0001', 'Refund exceeds the unrefunded payment amount','refund above captured amount is rejected'
 );
 select throws_ok(
-  format('select public.pay_operating_expense(gen_random_uuid(),%L,%L,999,current_date,''cash'',null)',(select expense_id from cashflow_fixture),(select account_id from cashflow_fixture)),
+  format('select public.pay_operating_expense(gen_random_uuid(),%L,%L,30,current_date,''cash'',null)',(select expense_id from cashflow_fixture),(select account_id from cashflow_fixture)),
   'P0001', 'Payment exceeds outstanding expense','expense overpayment is rejected'
 );
 
