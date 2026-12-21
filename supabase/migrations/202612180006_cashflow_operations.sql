@@ -67,6 +67,17 @@ create table public.expense_payments (
   created_at timestamptz not null default now()
 );
 
+create table public.cash_reconciliations (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique,
+  account_id uuid not null references public.financial_accounts(id) on delete restrict,
+  period_start date not null, period_end date not null,
+  statement_balance_usd numeric(14,2) not null,
+  ledger_balance_usd numeric(14,2) not null,
+  difference_usd numeric(14,2) not null,
+  notes text, created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(), check (period_end >= period_start)
+);
 create table public.cash_movements (
   id uuid primary key default gen_random_uuid(),
   account_id uuid not null references public.financial_accounts(id) on delete restrict,
@@ -92,6 +103,7 @@ alter table public.customer_refunds enable row level security;
 alter table public.operating_expenses enable row level security;
 alter table public.expense_payments enable row level security;
 alter table public.cash_movements enable row level security;
+alter table public.cash_reconciliations enable row level security;
 
 create policy financial_accounts_admin_read on public.financial_accounts for select to authenticated using (public.is_admin());
 create policy customer_payments_admin_read on public.customer_payments for select to authenticated using (public.is_admin());
@@ -99,11 +111,12 @@ create policy customer_refunds_admin_read on public.customer_refunds for select 
 create policy operating_expenses_admin_read on public.operating_expenses for select to authenticated using (public.is_admin());
 create policy expense_payments_admin_read on public.expense_payments for select to authenticated using (public.is_admin());
 create policy cash_movements_admin_read on public.cash_movements for select to authenticated using (public.is_admin());
+create policy cash_reconciliations_admin_read on public.cash_reconciliations for select to authenticated using (public.is_admin());
 
 revoke all on public.financial_accounts, public.customer_payments, public.customer_refunds,
-  public.operating_expenses, public.expense_payments, public.cash_movements from public, anon, authenticated;
+  public.operating_expenses, public.expense_payments, public.cash_movements, public.cash_reconciliations from public, anon, authenticated;
 grant select on public.financial_accounts, public.customer_payments, public.customer_refunds,
-  public.operating_expenses, public.expense_payments, public.cash_movements to authenticated;
+  public.operating_expenses, public.expense_payments, public.cash_movements, public.cash_reconciliations to authenticated;
 
 create or replace function public.create_financial_account(
   p_name text, p_account_type text, p_opening_balance_usd numeric default 0
@@ -259,6 +272,12 @@ select a.id,a.name,a.account_type,a.opening_balance_usd,a.is_active,
 from public.financial_accounts a left join public.cash_movements m on m.account_id=a.id
 where public.is_admin() group by a.id;
 
+create or replace view public.admin_cashflow_payments as
+select cp.id,cp.order_id,cp.amount_usd,cp.payment_date,cp.method,cp.reference,
+  (cp.amount_usd-coalesce(sum(r.amount_usd),0))::numeric(14,2) as refundable_usd
+from public.customer_payments cp left join public.customer_refunds r on r.payment_id=cp.id
+where public.is_admin() group by cp.id;
+
 create or replace view public.admin_cashflow_orders as
 select o.id as order_id,o.confirmed_at,o.customer_name,
   greatest(coalesce(sum(oi.line_total_usd),0)-coalesce((select sum(iri.quantity*oi2.unit_sale_price_usd)
@@ -288,8 +307,8 @@ select
   coalesce((select sum(amount_usd) from public.cash_movements where direction='out' and movement_date between current_date-30 and current_date),0)::numeric(14,2) as cash_out_30d_usd
 where public.is_admin();
 
-revoke all on public.admin_cashflow_accounts,public.admin_cashflow_orders,public.admin_cashflow_expenses,public.admin_cashflow_summary from public,anon,authenticated;
-grant select on public.admin_cashflow_accounts,public.admin_cashflow_orders,public.admin_cashflow_expenses,public.admin_cashflow_summary to authenticated;
+revoke all on public.admin_cashflow_accounts,public.admin_cashflow_orders,public.admin_cashflow_expenses,public.admin_cashflow_summary,public.admin_cashflow_payments from public,anon,authenticated;
+grant select on public.admin_cashflow_accounts,public.admin_cashflow_orders,public.admin_cashflow_expenses,public.admin_cashflow_summary,public.admin_cashflow_payments to authenticated;
 
 revoke all on function public.create_financial_account(text,text,numeric),
  public.record_customer_payment(uuid,uuid,uuid,numeric,date,text,text,text),
@@ -303,5 +322,32 @@ grant execute on function public.create_financial_account(text,text,numeric),
  public.record_operating_expense(uuid,text,text,numeric,date,date,text,text),
  public.pay_operating_expense(uuid,uuid,uuid,numeric,date,text,text),
  public.transfer_financial_funds(uuid,uuid,uuid,numeric,date) to authenticated;
+
+create or replace function public.record_cash_reconciliation(
+  p_request_id uuid,p_account_id uuid,p_period_start date,p_period_end date,
+  p_statement_balance_usd numeric,p_notes text default null
+) returns uuid language plpgsql security definer set search_path = '' as $
+declare v_id uuid; v_ledger numeric(14,2);
+begin
+  if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
+  if p_request_id is null or p_period_start is null or p_period_end is null or p_period_end<p_period_start or p_statement_balance_usd is null then
+    raise exception 'Invalid reconciliation details';
+  end if;
+  select id into v_id from public.cash_reconciliations where request_id=p_request_id;
+  if v_id is not null then return v_id; end if;
+  select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
+    into v_ledger
+  from public.financial_accounts a left join public.cash_movements m
+    on m.account_id=a.id and m.movement_date<=p_period_end
+  where a.id=p_account_id and a.is_active group by a.id;
+  if v_ledger is null then raise exception 'Active financial account required'; end if;
+  insert into public.cash_reconciliations(request_id,account_id,period_start,period_end,statement_balance_usd,ledger_balance_usd,difference_usd,notes,created_by)
+  values(p_request_id,p_account_id,p_period_start,p_period_end,round(p_statement_balance_usd,2),v_ledger,
+    round(p_statement_balance_usd,2)-v_ledger,nullif(trim(coalesce(p_notes,'')),''),(select auth.uid()))
+  returning id into v_id;
+  return v_id;
+end $;
+revoke all on function public.record_cash_reconciliation(uuid,uuid,date,date,numeric,text) from public,anon;
+grant execute on function public.record_cash_reconciliation(uuid,uuid,date,date,numeric,text) to authenticated;
 
 commit;
