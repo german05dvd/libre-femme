@@ -56,7 +56,7 @@ export default function AdminSalesInventoryV1() {
   const [adjustNote, setAdjustNote] = useState('')
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({})
   const [returnNotes, setReturnNotes] = useState<Record<string, string>>({})
-  const [returnRequestIds, setReturnRequestIds] = useState<Record<string, string>>({})
+  const [returnRequestIds, setReturnRequestIds] = useState<Record<string, { requestId: string; fingerprint: string }>>({})
   const [busy, setBusy] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -157,8 +157,10 @@ export default function AdminSalesInventoryV1() {
     const items = order.order_items.map(item => ({ order_item_id: item.id, quantity: Number(returnQuantities[item.id] || 0) })).filter(item => item.quantity > 0)
     if (!items.length || items.some(item => !Number.isInteger(item.quantity))) { setError('Indica al menos una cantidad entera para devolver.'); return }
     if (!window.confirm('¿Registrar la devolución? Se añadirá un movimiento compensatorio y se conservará la venta original.')) return
-    const requestId = returnRequestIds[order.id] ?? crypto.randomUUID()
-    setReturnRequestIds(old => ({ ...old, [order.id]: requestId }))
+    const payloadFingerprint = JSON.stringify({ orderId: order.id, items, notes: returnNotes[order.id] || null })
+    const previousRequest = returnRequestIds[order.id]
+    const requestId = previousRequest?.fingerprint === payloadFingerprint ? previousRequest.requestId : crypto.randomUUID()
+    setReturnRequestIds(old => ({ ...old, [order.id]: { requestId, fingerprint: payloadFingerprint } }))
     setBusy('return-' + order.id); setError(''); setNotice('')
     const { error: e } = await supabase.rpc('create_inventory_return', { p_request_id: requestId, p_order_id: order.id, p_items: items, p_notes: returnNotes[order.id] || null })
     setBusy('')
