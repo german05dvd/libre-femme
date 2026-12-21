@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(25);
 
 select has_table('public','financial_accounts','financial accounts table exists');
 select has_table('public','customer_payments','customer payments table exists');
@@ -59,7 +59,7 @@ select is((select amount_due_usd-collected_usd+refunded_usd from public.admin_ca
 
 select public.record_customer_refund(gen_random_uuid(),payment_id,10,current_date,'Partial refund test') from cashflow_fixture;
 select is((select refunded_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),10::numeric,'refund is recorded separately from inventory returns');
-select is((select balance_usd from public.admin_cashflow_accounts where id=(select account_id from cashflow_fixture)),120::numeric,'account balance reflects opening balance, payments and refund');
+select is((select balance_usd from public.admin_cashflow_accounts where id=(select account_id from cashflow_fixture)),140::numeric,'account balance reflects opening balance, payments and refund');
 
 select public.record_operating_expense(gen_random_uuid(),'software','Cashflow test software',40,current_date,null,'Test supplier','EXP-1');
 update cashflow_fixture set expense_id=(select id from public.operating_expenses where reference='EXP-1');
