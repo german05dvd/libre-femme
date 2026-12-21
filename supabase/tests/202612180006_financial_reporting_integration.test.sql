@@ -48,6 +48,7 @@ update finance_test_context c set order_id=oi.order_id,order_item_id=oi.id from 
 update public.orders set status='pending' where id=(select order_id from finance_test_context);
 select public.confirm_order(order_id) from finance_test_context;
 select public.create_inventory_return(
+  'b5000000-0000-4000-8000-000000000002',
   (select order_id from finance_test_context),
   jsonb_build_array(jsonb_build_object('order_item_id',(select order_item_id from finance_test_context),'quantity',1)),
   'Finance reporting return'
