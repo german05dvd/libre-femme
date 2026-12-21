@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import AdminNavigation from './AdminNavigation'
+import AdminFeedback from './AdminFeedback'
 import './catalog-v2.css'
 
 type Variant = {
@@ -63,7 +65,7 @@ function CatalogLogin({ onSignedIn }: { onSignedIn: () => void }) {
       <form onSubmit={submit} className="cv2-login-form">
         <label>Correo electrónico<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label>Contraseña<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {error && <p className="cv2-error">{error}</p>}
+        <AdminFeedback error={error} />
         <button disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar'} <span>↗</span></button>
       </form>}
     <a className="cv2-back" href="/">Volver a la tienda</a>
@@ -135,7 +137,7 @@ function NewProductPanel({ onCreated, onCancel, duplicate }: {
         <div className="cv2-matrix-title"><h3>Vista previa de variantes</h3><span>{matrix.length} combinaciones</span></div>
         {matrix.length ? <div className="cv2-matrix-list">{matrix.map((item, i) => <div key={i}><span className="cv2-swatch" style={{ background: item.color.hex }}/><span>{item.color.name}</span><span>{item.size || 'Talla única'}</span><small>SKU automático al guardar</small></div>)}</div> : <p className="cv2-hint">Añade al menos un color para generar variantes.</p>}
       </div>
-      {error && <p className="cv2-error">{error}</p>}
+      <AdminFeedback error={error} notice={notice} />
       <div className="cv2-editor-actions"><button className="cv2-primary" disabled={busy || !matrix.length}>{busy ? 'Creando…' : 'Crear producto en borrador'} <span>↗</span></button><p>Los SKU los asigna el servidor. El producto queda como borrador y no se publica automáticamente.</p></div>
     </form>
   </section>
@@ -311,7 +313,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       <button className="cv2-signout" onClick={onSignOut}>Cerrar sesión</button>
     </aside>
     <section className="cv2-main">
-      <header className="cv2-topbar"><div><span className="cv2-overline">LIBRE FEMME · ADMIN</span><h1>Catálogo</h1><p>Productos, variantes e imágenes en un solo lugar.</p></div><div className="cv2-user">{email}</div></header>
+      <AdminNavigation active="catalog" email={email} onSignOut={onSignOut} />
       {(error || notice) && <div className={error ? 'cv2-alert cv2-alert-error' : 'cv2-alert'}>{error || notice}</div>}
       {creating && <NewProductPanel onCancel={() => { setCreating(false); setDuplicate(null) }} onCreated={async () => { setCreating(false); setDuplicate(null); setNotice('Producto creado. El servidor asignó los SKU.'); await load() }} duplicate={duplicate}/>}
       <div className="cv2-toolbar"><div className="cv2-search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar producto, color o SKU…"/></div><select value={status} onChange={e => setStatus(e.target.value)}><option value="all">Todos los estados</option><option value="draft">Borradores</option><option value="published">Publicados</option><option value="archived">Archivados</option></select><button className="cv2-primary" onClick={() => { setSelected(null); setDuplicate(null); setCreating(true) }}>+ Nuevo producto</button></div>

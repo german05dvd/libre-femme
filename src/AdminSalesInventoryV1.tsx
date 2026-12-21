@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import AdminNavigation from './AdminNavigation'
+import AdminFeedback from './AdminFeedback'
 import './sales-inventory-v1.css'
 
 type Variant = { id: string; sku: string; size: string | null; color: string | null; sale_price: number; is_active: boolean; products: { name: string } | null }
@@ -183,9 +185,9 @@ export default function AdminSalesInventoryV1() {
   if (!authorized) return <main className="siv1-login"><h1>Acceso restringido</h1><p>Esta cuenta no tiene permisos de administración.</p><button className="admin-secondary" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button></main>
 
   return <main className="siv1-shell">
-    <header className="siv1-header"><a href="/" className="siv1-brand">LIBRE <i>femme</i></a><div><span>ADMINISTRACIÓN</span><strong>Ventas e inventario</strong></div><nav><a href="/admin/catalog-v2">Catálogo</a><a href="/admin/entries-v1">Entradas</a><a href="/admin/finance-v1">Finanzas</a><button onClick={() => void supabase?.auth.signOut()}>Salir</button></nav></header>
+    <AdminNavigation active="sales" onSignOut={() => void supabase?.auth.signOut()} />
     <section className="siv1-intro"><div><span>OPERACIONES · FASE 4</span><h1>Ventas e inventario.</h1><p>Ventas confirmadas, devoluciones trazables y existencias respaldadas por movimientos.</p></div><button className="admin-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar datos'}</button></section>
-    {(error || notice) && <p className={error ? 'admin-feedback admin-feedback-error' : 'admin-feedback'} role="status">{error || notice}</p>}
+    <AdminFeedback error={error} notice={notice} />
     <div className="siv1-tabs"><button className={tab === 'sales' ? 'active' : ''} onClick={() => setTab('sales')}>Ventas <b>{pendingOrders}</b></button><button className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>Inventario</button></div>
     {tab === 'sales' ? <>
       <section className="admin-section"><div className="admin-section-heading"><div><p className="admin-kicker">NUEVA OPERACIÓN</p><h2>Crear venta o pedido</h2></div></div><form className="admin-inline-form" onSubmit={createDraft}><label>Cliente<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Nombre del cliente"/></label><label>Teléfono<input value={phone} onChange={e => setPhone(e.target.value)} placeholder="Contacto"/></label><label className="admin-field-wide">Notas<textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Referencia, entrega, origen…"/></label><button className="admin-submit" disabled={busy === 'create'}>{busy === 'create' ? 'Creando…' : 'Crear borrador'}</button></form></section>

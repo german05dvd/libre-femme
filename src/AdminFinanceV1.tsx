@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import AdminNavigation from './AdminNavigation'
+import AdminFeedback from './AdminFeedback'
 import './finance-v1.css'
 
 type Summary = {
@@ -156,11 +158,7 @@ export default function AdminFinanceV1() {
   if (!authorized) return <main className="fin1-login"><h1>Acceso restringido</h1><p>Esta cuenta no tiene permisos de administración.</p><button className="admin-secondary" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button></main>
 
   return <main className="fin1-shell">
-    <header className="fin1-header">
-      <a href="/" className="fin1-brand">LIBRE <i>femme</i></a>
-      <div><span>ADMINISTRACIÓN</span><strong>Finanzas y analítica</strong></div>
-      <nav><a href="/admin/catalog-v2">Catálogo</a><a href="/admin/entries-v1">Entradas</a><a href="/admin/sales-inventory-v1">Ventas e inventario</a><button onClick={() => void supabase?.auth.signOut()}>Salir</button></nav>
-    </header>
+    <AdminNavigation active="finance" onSignOut={() => void supabase?.auth.signOut()} />
     <section className="fin1-intro">
       <div><span>CONTROL FINANCIERO · FASE 5</span><h1>Finanzas y analítica.</h1><p>Resultados derivados de compras recibidas, ventas confirmadas, devoluciones y coste FIFO.</p></div>
       <button className="admin-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar informes'}</button>
@@ -170,7 +168,7 @@ export default function AdminFinanceV1() {
       <label>Hasta<input type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} /></label>
       <button className="admin-submit" onClick={() => void load()} disabled={loading || !startDate || !endDate || endDate < startDate}>Aplicar periodo</button>
     </section>
-    {(error || notice) && <p className={error ? 'admin-feedback admin-feedback-error' : 'admin-feedback'} role="status">{error || notice}</p>}
+    <AdminFeedback error={error} notice={notice} />
     {summary && <>
       <section className="fin1-metrics">
         <article><span>Ventas brutas</span><strong>{money(summary.gross_sales_usd)}</strong><small>Antes de devoluciones</small></article>

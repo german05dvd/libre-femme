@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { parseCsv, parseXlsx, readZipFiles } from './lib/entry-import'
+import AdminNavigation from './AdminNavigation'
+import AdminFeedback from './AdminFeedback'
 import './entries-v1.css'
 
 type Variant = {
@@ -56,7 +58,7 @@ function EntriesLogin({ onSignedIn }: { onSignedIn: () => void }) {
     {!isSupabaseConfigured ? <p className="ev1-error">Supabase no está configurado en este entorno.</p> :
       <form onSubmit={submit}><label>Correo electrónico<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
       <label>Contraseña<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
-      {error && <p className="ev1-error">{error}</p>}<button disabled={busy}>{busy?'Ingresando…':'Ingresar ↗'}</button></form>}
+      <AdminFeedback error={error} /><button disabled={busy}>{busy?'Ingresando…':'Ingresar ↗'}</button></form>}
     <a href="/admin/catalog-v2">Volver al catálogo</a>
   </main>
 }
@@ -336,14 +338,10 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   async function signOut() { await onSignOut() }
 
   return <main className="ev1-shell">
-    <header className="ev1-header">
-      <a className="ev1-brand" href="/">LIBRE <i>femme</i></a>
-      <nav><a href="/admin/catalog-v2">Catálogo</a><a className="active" href="/admin/entries-v1">Entradas</a><a href="/admin/sales-inventory-v1">Ventas e inventario</a><a href="/admin/finance-v1">Finanzas</a><a href="/admin">Administración anterior</a></nav>
-      <div className="ev1-account"><span>{email}</span><button onClick={()=>void signOut()}>Salir</button></div>
-    </header>
+    <AdminNavigation active="entries" email={email} onSignOut={onSignOut} />
     <section className="ev1-intro"><div><span className="ev1-kicker">OPERACIONES · INVENTARIO DE ENTRADA</span><h1>Entradas de mercancía.</h1><p>Registra cada lote por variante, con coste real, precio de venta y gastos asociados.</p></div><button className="ev1-button ev1-button-light" onClick={resetEntry}>＋ Nueva entrada</button></section>
     {loading && <div className="ev1-alert" role="status">Cargando catálogo, proveedores e historial…</div>}
-    {(error||notice) && <div className={error?'ev1-alert ev1-alert-error':'ev1-alert'} role="status">{error||notice}</div>}
+    <AdminFeedback error={error} notice={notice} />
     {importSummary && <p className="ev1-summary-note">{importSummary}</p>}
     <section className="ev1-metrics">
       <article><span>Variantes en esta entrada</span><strong>{lines.length}</strong></article>
