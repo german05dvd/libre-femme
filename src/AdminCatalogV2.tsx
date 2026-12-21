@@ -137,7 +137,7 @@ function NewProductPanel({ onCreated, onCancel, duplicate }: {
         <div className="cv2-matrix-title"><h3>Vista previa de variantes</h3><span>{matrix.length} combinaciones</span></div>
         {matrix.length ? <div className="cv2-matrix-list">{matrix.map((item, i) => <div key={i}><span className="cv2-swatch" style={{ background: item.color.hex }}/><span>{item.color.name}</span><span>{item.size || 'Talla única'}</span><small>SKU automático al guardar</small></div>)}</div> : <p className="cv2-hint">Añade al menos un color para generar variantes.</p>}
       </div>
-      <AdminFeedback error={error} notice={notice} />
+      <AdminFeedback error={error} />
       <div className="cv2-editor-actions"><button className="cv2-primary" disabled={busy || !matrix.length}>{busy ? 'Creando…' : 'Crear producto en borrador'} <span>↗</span></button><p>Los SKU los asigna el servidor. El producto queda como borrador y no se publica automáticamente.</p></div>
     </form>
   </section>
