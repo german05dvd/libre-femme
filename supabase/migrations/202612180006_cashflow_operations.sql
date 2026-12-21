@@ -265,6 +265,8 @@ create trigger expense_payments_append_only before update or delete on public.ex
 for each row execute function public.prevent_financial_history_mutation();
 create trigger cash_movements_append_only before update or delete on public.cash_movements
 for each row execute function public.prevent_financial_history_mutation();
+create trigger cash_reconciliations_append_only before update or delete on public.cash_reconciliations
+for each row execute function public.prevent_financial_history_mutation();
 
 create or replace view public.admin_cashflow_accounts as
 select a.id,a.name,a.account_type,a.opening_balance_usd,a.is_active,
