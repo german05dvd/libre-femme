@@ -49,9 +49,7 @@ update cashflow_fixture set order_id=(select order_id from oi);
 update public.orders set status='pending' where id=(select order_id from cashflow_fixture);
 select public.confirm_order(order_id) from cashflow_fixture;
 
-insert into cashflow_fixture(payment_id)
-select public.record_customer_payment(gen_random_uuid(),order_id,account_id,30,current_date,'cash','PAY-1',null)
-from cashflow_fixture;
+update cashflow_fixture set payment_id=public.record_customer_payment(gen_random_uuid(),order_id,account_id,30,current_date,'cash','PAY-1',null);
 select public.record_customer_payment(gen_random_uuid(),order_id,account_id,20,current_date,'bank_transfer','PAY-2',null)
 from cashflow_fixture;
 select is((select collected_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),50::numeric,'two partial payments are aggregated');
