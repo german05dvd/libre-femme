@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(35);
 
 select has_table('public','financial_accounts','financial accounts table exists');
 select has_table('public','customer_payments','customer payments table exists');
@@ -54,6 +54,11 @@ select public.confirm_order(order_id) from cashflow_fixture;
 update cashflow_fixture set payment_id=public.record_customer_payment('b6100000-0000-4000-8000-000000000001',order_id,account_id,30,current_date,'cash','PAY-1',null);
 select public.record_customer_payment('b6100000-0000-4000-8000-000000000001',order_id,account_id,30,current_date,'cash','PAY-1',null) from cashflow_fixture;
 select is((select count(*) from public.customer_payments where request_id='b6100000-0000-4000-8000-000000000001'),1::bigint,'payment retry returns the original payment');
+select throws_ok(
+  format('select public.record_customer_payment(%L,%L,%L,29,current_date,''cash'',''PAY-1'',null)',
+    'b6100000-0000-4000-8000-000000000001',(select order_id from cashflow_fixture),(select account_id from cashflow_fixture)),
+  'P0001','Idempotency key was already used with different payment data','payment request key rejects changed payload'
+);
 select public.record_customer_payment(gen_random_uuid(),order_id,account_id,20,current_date,'bank_transfer','PAY-2',null)
 from cashflow_fixture;
 select is((select collected_usd from public.admin_cashflow_orders where order_id=(select order_id from cashflow_fixture)),50::numeric,'two partial payments are aggregated');
