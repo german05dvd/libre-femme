@@ -174,7 +174,7 @@ end $$;
 create or replace function public.record_customer_refund(
   p_request_id uuid, p_payment_id uuid, p_amount_usd numeric, p_refund_date date, p_reason text
 ) returns uuid language plpgsql security definer set search_path = '' as $$
-declare v_id uuid; v_account uuid; v_available numeric(14,2);
+declare v_id uuid; v_account uuid; v_available numeric(14,2); v_balance numeric(14,2);
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_amount_usd is null or p_amount_usd<=0 or p_refund_date is null or length(trim(coalesce(p_reason,'')))<3 then raise exception 'Invalid refund details'; end if;
@@ -184,6 +184,11 @@ begin
   if not found then raise exception 'Payment not found'; end if;
   v_available := v_available - (select coalesce(sum(amount_usd),0) from public.customer_refunds where payment_id=p_payment_id);
   if round(p_amount_usd,2)>v_available then raise exception 'Refund exceeds the unrefunded payment amount'; end if;
+  perform 1 from public.financial_accounts where id=v_account and is_active for update;
+  select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
+    into v_balance from public.financial_accounts a left join public.cash_movements m on m.account_id=a.id
+    where a.id=v_account group by a.id;
+  if round(p_amount_usd,2)>v_balance then raise exception 'Refund exceeds available account balance'; end if;
   insert into public.customer_refunds(request_id,payment_id,amount_usd,refund_date,reason,created_by)
   values(p_request_id,p_payment_id,round(p_amount_usd,2),p_refund_date,trim(p_reason),(select auth.uid())) returning id into v_id;
   insert into public.cash_movements(account_id,direction,amount_usd,source_type,source_id,movement_date,created_by)
@@ -213,7 +218,7 @@ create or replace function public.pay_operating_expense(
   p_request_id uuid, p_expense_id uuid, p_account_id uuid, p_amount_usd numeric,
   p_payment_date date, p_method text, p_reference text default null
 ) returns uuid language plpgsql security definer set search_path = '' as $$
-declare v_id uuid; v_due numeric(14,2); v_paid numeric(14,2);
+declare v_id uuid; v_due numeric(14,2); v_paid numeric(14,2); v_balance numeric(14,2);
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_amount_usd is null or p_amount_usd<=0 or p_payment_date is null or p_method not in ('cash','bank_transfer','card','processor','other') then raise exception 'Invalid expense payment details'; end if;
@@ -221,7 +226,12 @@ begin
   if v_id is not null then return v_id; end if;
   select amount_usd into v_due from public.operating_expenses where id=p_expense_id for update;
   if not found then raise exception 'Operating expense not found'; end if;
-  if not exists(select 1 from public.financial_accounts where id=p_account_id and is_active) then raise exception 'Active financial account required'; end if;
+  perform 1 from public.financial_accounts where id=p_account_id and is_active for update;
+  if not found then raise exception 'Active financial account required'; end if;
+  select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
+    into v_balance from public.financial_accounts a left join public.cash_movements m on m.account_id=a.id
+    where a.id=p_account_id group by a.id;
+  if round(p_amount_usd,2)>v_balance then raise exception 'Payment exceeds available account balance'; end if;
   select coalesce(sum(amount_usd),0) into v_paid from public.expense_payments where expense_id=p_expense_id;
   if v_paid+round(p_amount_usd,2)>v_due then raise exception 'Payment exceeds outstanding expense'; end if;
   insert into public.expense_payments(request_id,expense_id,account_id,amount_usd,payment_date,method,reference,created_by)
@@ -234,7 +244,7 @@ end $$;
 create or replace function public.transfer_financial_funds(
   p_request_id uuid, p_from_account_id uuid, p_to_account_id uuid, p_amount_usd numeric, p_transfer_date date
 ) returns uuid language plpgsql security definer set search_path = '' as $$
-declare v_group uuid; v_existing uuid;
+declare v_group uuid; v_existing uuid; v_balance numeric(14,2);
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_from_account_id=p_to_account_id or p_amount_usd is null or p_amount_usd<=0 or p_transfer_date is null then raise exception 'Invalid transfer details'; end if;
@@ -242,6 +252,10 @@ begin
   if v_existing is not null then return v_existing; end if;
   perform 1 from public.financial_accounts where id in (p_from_account_id,p_to_account_id) and is_active order by id for update;
   if (select count(*) from public.financial_accounts where id in (p_from_account_id,p_to_account_id) and is_active)<>2 then raise exception 'Two active accounts are required'; end if;
+  select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
+    into v_balance from public.financial_accounts a left join public.cash_movements m on m.account_id=a.id
+    where a.id=p_from_account_id group by a.id;
+  if round(p_amount_usd,2)>v_balance then raise exception 'Transfer exceeds available account balance'; end if;
   v_group := gen_random_uuid();
   insert into public.cash_movements(account_id,direction,amount_usd,source_type,source_id,transfer_group_id,movement_date,created_by)
   values (p_from_account_id,'out',round(p_amount_usd,2),'transfer',p_request_id,v_group,p_transfer_date,(select auth.uid())),
@@ -253,7 +267,7 @@ create or replace function public.prevent_financial_history_mutation()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   raise exception 'Financial history is append-only; record a compensating transaction instead';
-end $;
+end $$;
 
 create trigger customer_payments_append_only before update or delete on public.customer_payments
 for each row execute function public.prevent_financial_history_mutation();
@@ -348,7 +362,7 @@ begin
     round(p_statement_balance_usd,2)-v_ledger,nullif(trim(coalesce(p_notes,'')),''),(select auth.uid()))
   returning id into v_id;
   return v_id;
-end $;
+end $$;
 revoke all on function public.record_cash_reconciliation(uuid,uuid,date,date,numeric,text) from public,anon;
 grant execute on function public.record_cash_reconciliation(uuid,uuid,date,date,numeric,text) to authenticated;
 
