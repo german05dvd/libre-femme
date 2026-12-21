@@ -306,6 +306,7 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
       <div className="cv2-side-active"><span>◈</span> Catálogo</div>
       <a className="cv2-side-link" href="/admin/entries-v1">↳ Entradas</a>
       <a className="cv2-side-link" href="/admin/sales-inventory-v1">↳ Ventas e inventario</a>
+      <a className="cv2-side-link" href="/admin/finance-v1">↳ Finanzas</a>
       <div className="cv2-side-note">Nueva administración<br/>Fase 2 · Catálogo</div>
       <button className="cv2-signout" onClick={onSignOut}>Cerrar sesión</button>
     </aside>
