@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(28);
 
 select has_table('public','financial_accounts','financial accounts table exists');
 select has_table('public','customer_payments','customer payments table exists');
@@ -7,11 +7,13 @@ select has_table('public','customer_refunds','customer refunds table exists');
 select has_table('public','operating_expenses','operating expenses table exists');
 select has_table('public','expense_payments','expense payments table exists');
 select has_table('public','cash_movements','cash movement ledger exists');
+select has_table('public','cash_reconciliations','cash reconciliation history exists');
 select has_function('public','record_customer_payment',array['uuid','uuid','uuid','numeric','date','text','text','text'],'customer payment RPC exists');
 select has_function('public','record_customer_refund',array['uuid','uuid','numeric','date','text'],'customer refund RPC exists');
 select has_function('public','record_operating_expense',array['uuid','text','text','numeric','date','date','text','text'],'expense accrual RPC exists');
 select has_function('public','pay_operating_expense',array['uuid','uuid','uuid','numeric','date','text','text'],'expense payment RPC exists');
 select has_function('public','transfer_financial_funds',array['uuid','uuid','uuid','numeric','date'],'cash transfer RPC exists');
+select has_function('public','record_cash_reconciliation',array['uuid','uuid','date','date','numeric','text'],'cash reconciliation RPC exists');
 select ok(not has_table_privilege('anon','public.customer_payments','select'),'anonymous cannot read customer payments');
 select ok(not has_table_privilege('authenticated','public.customer_payments','insert'),'authenticated clients cannot insert payment rows directly');
 select ok(not has_function_privilege('anon','public.record_customer_payment(uuid,uuid,uuid,numeric,date,text,text,text)','execute'),'anonymous cannot execute payment RPC');
@@ -68,6 +70,8 @@ select is((select outstanding_usd from public.admin_cashflow_expenses where id=(
 select public.transfer_financial_funds(gen_random_uuid(),account_id,second_account_id,10,current_date) from cashflow_fixture;
 select is((select sum(balance_usd) from public.admin_cashflow_accounts),125::numeric,'balanced transfer does not change consolidated cash');
 select ok((select count(*)=2 from public.cash_movements where source_type='transfer'),'transfer writes paired ledger movements');
+select public.record_cash_reconciliation(gen_random_uuid(),account_id,current_date,current_date,110,'Cashflow reconciliation test') from cashflow_fixture;
+select is((select difference_usd from public.cash_reconciliations where notes='Cashflow reconciliation test'),-5::numeric,'reconciliation records statement minus ledger difference');
 
 select throws_ok(
   format('select public.record_customer_payment(gen_random_uuid(),%L,%L,11,current_date,''cash'',null,null)',(select order_id from cashflow_fixture),(select account_id from cashflow_fixture)),
