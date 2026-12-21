@@ -62,7 +62,7 @@ update public.orders set status='pending'
 where id=(select order_id from sales_test_context);
 select public.confirm_order(order_id) from sales_test_context;
 
-select plan(17);
+select plan(18);
 
 select is((select quantity_on_hand from public.inventory_stock where variant_id=(select variant_id from sales_test_context)), 3, 'confirmation deducts the exact sold quantity');
 select is((select status from public.orders where id=(select order_id from sales_test_context)), 'confirmed', 'order reaches confirmed state only after movements are recorded');
@@ -95,6 +95,23 @@ select public.create_inventory_return(
 );
 select is((select count(*) from public.inventory_returns where request_id='b3000000-0000-4000-8000-000000000001'),1::bigint,'repeated return request is stored once');
 select is((select quantity_on_hand from public.inventory_stock where variant_id=(select variant_id from sales_test_context)),4,'repeated return request does not restore stock twice');
+do $
+declare rejected boolean := false;
+begin
+  begin
+    perform public.create_inventory_return(
+      'b3000000-0000-4000-8000-000000000001',
+      (select order_id from sales_test_context),
+      jsonb_build_array(jsonb_build_object('order_item_id',(select order_item_id from sales_test_context),'quantity',2)),
+      'Partial return test'
+    );
+  exception when others then
+    rejected := sqlerrm = 'This return request id was already used with different data';
+  end;
+  perform set_config('sales_test.return_payload_mismatch_rejected', rejected::text, true);
+end;
+$;
+select is(current_setting('sales_test.return_payload_mismatch_rejected'),'true','return request key rejects a changed payload');
 select is((select quantity_on_hand from public.inventory_stock where variant_id=(select variant_id from sales_test_context)), 4, 'partial return restores only the returned unit');
 select is((select sum(quantity) from public.inventory_return_items where order_item_id=(select order_item_id from sales_test_context)), 1::bigint, 'return quantity is linked to the original sold line');
 select is((select unit_cost_usd from public.inventory_return_items where order_item_id=(select order_item_id from sales_test_context)), 10::numeric, 'returned stock keeps the original FIFO cost');
