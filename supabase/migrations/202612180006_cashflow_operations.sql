@@ -143,10 +143,13 @@ begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_amount_usd is null or p_amount_usd <= 0 or p_payment_date is null
     or p_method not in ('cash','bank_transfer','card','processor','other') then raise exception 'Invalid payment details'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select id into v_id from public.customer_payments where request_id=p_request_id;
   if v_id is not null then
     if not exists(select 1 from public.customer_payments where id=v_id and order_id=p_order_id
-      and account_id=p_account_id and amount_usd=round(p_amount_usd,2) and payment_date=p_payment_date and method=p_method) then
+      and account_id=p_account_id and amount_usd=round(p_amount_usd,2) and payment_date=p_payment_date and method=p_method
+      and reference is not distinct from nullif(trim(coalesce(p_reference,'')),'')
+      and notes is not distinct from nullif(trim(coalesce(p_notes,'')),'')) then
       raise exception 'Idempotency key was already used with different payment data';
     end if;
     return v_id;
@@ -178,8 +181,15 @@ declare v_id uuid; v_account uuid; v_available numeric(14,2); v_balance numeric(
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_amount_usd is null or p_amount_usd<=0 or p_refund_date is null or length(trim(coalesce(p_reason,'')))<3 then raise exception 'Invalid refund details'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select id into v_id from public.customer_refunds where request_id=p_request_id;
-  if v_id is not null then return v_id; end if;
+  if v_id is not null then
+    if not exists(select 1 from public.customer_refunds where id=v_id and payment_id=p_payment_id
+      and amount_usd=round(p_amount_usd,2) and refund_date=p_refund_date and reason=trim(p_reason)) then
+      raise exception 'Idempotency key was already used with different refund data';
+    end if;
+    return v_id;
+  end if;
   select account_id, amount_usd into v_account,v_available from public.customer_payments where id=p_payment_id for update;
   if not found then raise exception 'Payment not found'; end if;
   v_available := v_available - (select coalesce(sum(amount_usd),0) from public.customer_refunds where payment_id=p_payment_id);
@@ -206,8 +216,18 @@ begin
   if p_request_id is null or p_category not in ('marketing','shipping','software','fees','services','rent','utilities','other')
     or length(trim(coalesce(p_description,'')))<3 or p_amount_usd is null or p_amount_usd<=0
     or p_expense_date is null or (p_due_date is not null and p_due_date<p_expense_date) then raise exception 'Invalid operating expense details'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select id into v_id from public.operating_expenses where request_id=p_request_id;
-  if v_id is not null then return v_id; end if;
+  if v_id is not null then
+    if not exists(select 1 from public.operating_expenses where id=v_id and category=p_category
+      and description=trim(p_description) and amount_usd=round(p_amount_usd,2)
+      and expense_date=p_expense_date and due_date is not distinct from p_due_date
+      and supplier_name is not distinct from nullif(trim(coalesce(p_supplier_name,'')),'')
+      and reference is not distinct from nullif(trim(coalesce(p_reference,'')),'')) then
+      raise exception 'Idempotency key was already used with different expense data';
+    end if;
+    return v_id;
+  end if;
   insert into public.operating_expenses(request_id,category,description,amount_usd,expense_date,due_date,supplier_name,reference,created_by)
   values(p_request_id,p_category,trim(p_description),round(p_amount_usd,2),p_expense_date,p_due_date,nullif(trim(coalesce(p_supplier_name,'')),''),nullif(trim(coalesce(p_reference,'')),''),(select auth.uid()))
   returning id into v_id;
@@ -222,8 +242,17 @@ declare v_id uuid; v_due numeric(14,2); v_paid numeric(14,2); v_balance numeric(
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_amount_usd is null or p_amount_usd<=0 or p_payment_date is null or p_method not in ('cash','bank_transfer','card','processor','other') then raise exception 'Invalid expense payment details'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select id into v_id from public.expense_payments where request_id=p_request_id;
-  if v_id is not null then return v_id; end if;
+  if v_id is not null then
+    if not exists(select 1 from public.expense_payments where id=v_id and expense_id=p_expense_id
+      and account_id=p_account_id and amount_usd=round(p_amount_usd,2)
+      and payment_date=p_payment_date and method=p_method
+      and reference is not distinct from nullif(trim(coalesce(p_reference,'')),'')) then
+      raise exception 'Idempotency key was already used with different expense payment data';
+    end if;
+    return v_id;
+  end if;
   select amount_usd into v_due from public.operating_expenses where id=p_expense_id for update;
   if not found then raise exception 'Operating expense not found'; end if;
   perform 1 from public.financial_accounts where id=p_account_id and is_active for update;
@@ -248,8 +277,18 @@ declare v_group uuid; v_existing uuid; v_balance numeric(14,2);
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
   if p_request_id is null or p_from_account_id=p_to_account_id or p_amount_usd is null or p_amount_usd<=0 or p_transfer_date is null then raise exception 'Invalid transfer details'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select transfer_group_id into v_existing from public.cash_movements where source_type='transfer' and source_id=p_request_id limit 1;
-  if v_existing is not null then return v_existing; end if;
+  if v_existing is not null then
+    if (select count(*) from public.cash_movements where transfer_group_id=v_existing and source_type='transfer' and source_id=p_request_id) <> 2
+      or not exists(select 1 from public.cash_movements where transfer_group_id=v_existing and account_id=p_from_account_id
+        and direction='out' and amount_usd=round(p_amount_usd,2) and movement_date=p_transfer_date)
+      or not exists(select 1 from public.cash_movements where transfer_group_id=v_existing and account_id=p_to_account_id
+        and direction='in' and amount_usd=round(p_amount_usd,2) and movement_date=p_transfer_date) then
+      raise exception 'Idempotency key was already used with different transfer data';
+    end if;
+    return v_existing;
+  end if;
   perform 1 from public.financial_accounts where id in (p_from_account_id,p_to_account_id) and is_active order by id for update;
   if (select count(*) from public.financial_accounts where id in (p_from_account_id,p_to_account_id) and is_active)<>2 then raise exception 'Two active accounts are required'; end if;
   select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
@@ -349,8 +388,17 @@ begin
   if p_request_id is null or p_period_start is null or p_period_end is null or p_period_end<p_period_start or p_statement_balance_usd is null then
     raise exception 'Invalid reconciliation details';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
   select id into v_id from public.cash_reconciliations where request_id=p_request_id;
-  if v_id is not null then return v_id; end if;
+  if v_id is not null then
+    if not exists(select 1 from public.cash_reconciliations where id=v_id and account_id=p_account_id
+      and period_start=p_period_start and period_end=p_period_end
+      and statement_balance_usd=round(p_statement_balance_usd,2)
+      and notes is not distinct from nullif(trim(coalesce(p_notes,'')),'')) then
+      raise exception 'Idempotency key was already used with different reconciliation data';
+    end if;
+    return v_id;
+  end if;
   select a.opening_balance_usd+coalesce(sum(case when m.direction='in' then m.amount_usd else -m.amount_usd end),0)
     into v_ledger
   from public.financial_accounts a left join public.cash_movements m
