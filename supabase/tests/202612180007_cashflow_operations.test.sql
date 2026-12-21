@@ -70,7 +70,7 @@ select is((select sum(balance_usd) from public.admin_cashflow_accounts),125::num
 select ok((select count(*)=2 from public.cash_movements where source_type='transfer'),'transfer writes paired ledger movements');
 
 select throws_ok(
-  format('select public.record_customer_payment(gen_random_uuid(),%L,%L,1,current_date,''cash'',null,null)',(select order_id from cashflow_fixture),(select account_id from cashflow_fixture)),
+  format('select public.record_customer_payment(gen_random_uuid(),%L,%L,11,current_date,''cash'',null,null)',(select order_id from cashflow_fixture),(select account_id from cashflow_fixture)),
   'P0001', 'Payment exceeds the outstanding order balance','overpayment is rejected'
 );
 select throws_ok(
