@@ -250,7 +250,7 @@ begin
 end $$;
 
 create or replace function public.prevent_financial_history_mutation()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   raise exception 'Financial history is append-only; record a compensating transaction instead';
 end $;
@@ -328,7 +328,7 @@ grant execute on function public.create_financial_account(text,text,numeric),
 create or replace function public.record_cash_reconciliation(
   p_request_id uuid,p_account_id uuid,p_period_start date,p_period_end date,
   p_statement_balance_usd numeric,p_notes text default null
-) returns uuid language plpgsql security definer set search_path = '' as $
+) returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_id uuid; v_ledger numeric(14,2);
 begin
   if not public.is_admin() then raise exception 'Administrator access required' using errcode='42501'; end if;
