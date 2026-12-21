@@ -9,7 +9,18 @@ create sequence if not exists public.product_sku_seq;
 select setval(
   'public.product_sku_seq',
   greatest(
-    coalesce((select max(substring(sku from '^LF-([0-9]+)
+    coalesce(
+      (select max(substring(sku from '^LF-([0-9]+)$')::bigint)
+       from public.product_variants
+       where sku ~ '^LF-[0-9]+$'),
+      0
+    ) + 1,
+    (select case when is_called then last_value + 1 else last_value end
+     from public.product_sku_seq),
+    1
+  ),
+  false
+);
 
 create or replace function public.assign_and_protect_variant_sku()
 returns trigger
