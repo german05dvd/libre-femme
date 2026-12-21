@@ -3,8 +3,8 @@
 ## Objetivo
 Completar la trazabilidad financiera incorporando cobros reales de clientes, pagos y gastos operativos, saldos pendientes y movimientos de caja/banco. Esta fase complementa —no reemplaza— los reportes derivados de la Fase 5.
 
-## Estado
-Diseño técnico inicial. No contiene migraciones ni cambios de comportamiento. La implementación queda condicionada a la revisión del esquema real y de las políticas existentes.
+## Estado de implementación
+La fase ya tiene implementación inicial en la rama `feature/admin-cashflow-v1`: migración `202612180006_cashflow_operations.sql`, RPC de cobros, reembolsos, gastos, pagos, transferencias y conciliación; vistas de consulta protegidas; interfaz `/admin/cashflow-v1`; y pruebas pgTAP en `202612180007_cashflow_operations.test.sql`. Sigue pendiente de CI y revisión de los casos de concurrencia/idempotencia antes de considerarla cerrada. No se ha aplicado a Supabase remoto.
 
 ## Alcance funcional propuesto
 
@@ -77,6 +77,15 @@ No se deben crear todas estas tablas sin antes validar si el esquema ya contiene
 4. Definir si un gasto puede aprobarse por una persona y pagarse por otra; primera versión propone un único rol admin con auditoría del actor.
 5. Definir cómo se registrarán comisiones de pasarelas: gasto operativo asociado al cobro, sin reducir silenciosamente el importe cobrado.
 6. Validar el tratamiento contable/fiscal local con asesoría contable antes de presentar estados financieros formales.
+
+## Alcance implementado y limitaciones actuales
+- Cuentas USD con saldo inicial y saldo calculado desde movimientos; no se permite editar el saldo directamente.
+- Cobros parciales y múltiples cobros por pedido; reembolsos parciales ligados al cobro original.
+- Gastos devengados y pagos parciales separados; pagos generan salidas del libro de caja.
+- Transferencias con movimientos de débito/crédito enlazados; conciliaciones guardan saldo del extracto, saldo del libro y diferencia.
+- Todas las escrituras financieras pasan por RPC `SECURITY DEFINER` con comprobación de administrador; tablas con RLS y sin permisos directos de escritura desde cliente.
+- Los registros de pagos, reembolsos, gastos, pagos de gastos, movimientos y conciliaciones son append-only.
+- No se han implementado todavía anticipos/saldos a favor, cobro único repartido entre varios pedidos, reversiones financieras genéricas ni conexión bancaria/importación de extractos.
 
 ## Criterios de aceptación
 - Cobro parcial y múltiples cobros actualizan el saldo pendiente con exactitud.
