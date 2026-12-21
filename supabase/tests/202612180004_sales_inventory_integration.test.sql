@@ -121,6 +121,7 @@ declare rejected boolean := false;
 begin
   begin
     perform public.create_inventory_return(
+      'b3000000-0000-4000-8000-000000000002',
       (select order_id from sales_test_context),
       jsonb_build_array(jsonb_build_object('order_item_id',(select order_item_id from sales_test_context),'quantity',2)),
       'Excess return test'
