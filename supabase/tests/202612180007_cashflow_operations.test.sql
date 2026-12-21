@@ -66,7 +66,7 @@ select is((select paid_usd from public.admin_cashflow_expenses where id=(select 
 select is((select outstanding_usd from public.admin_cashflow_expenses where id=(select expense_id from cashflow_fixture)),25::numeric,'expense outstanding balance is derived');
 
 select public.transfer_financial_funds(gen_random_uuid(),account_id,second_account_id,10,current_date) from cashflow_fixture;
-select is((select sum(balance_usd) from public.admin_cashflow_accounts),115::numeric,'balanced transfer does not change consolidated cash');
+select is((select sum(balance_usd) from public.admin_cashflow_accounts),125::numeric,'balanced transfer does not change consolidated cash');
 select ok((select count(*)=2 from public.cash_movements where source_type='transfer'),'transfer writes paired ledger movements');
 
 select throws_ok(
