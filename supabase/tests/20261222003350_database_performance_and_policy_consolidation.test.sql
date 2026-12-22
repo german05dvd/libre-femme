@@ -1,6 +1,27 @@
 begin;
 select plan(18);
 
+select is(
+  (select count(*)::integer from pg_indexes
+   where schemaname='public'
+     and indexname in (
+       'cash_movements_created_by_idx','cash_reconciliations_account_idx',
+       'cash_reconciliations_created_by_idx','customer_payments_account_idx',
+       'customer_payments_created_by_idx','customer_refunds_created_by_idx',
+       'expense_payments_account_idx','expense_payments_created_by_idx',
+       'financial_accounts_created_by_idx','inventory_adjustments_created_by_idx',
+       'inventory_adjustments_variant_idx','inventory_cost_allocations_cost_layer_idx',
+       'inventory_cost_layers_variant_fk_idx','inventory_movements_created_by_idx',
+       'inventory_return_items_return_idx','inventory_return_items_variant_idx',
+       'inventory_returns_created_by_idx','manual_register_entries_confirmed_by_idx',
+       'manual_register_entries_created_by_idx','manual_register_lines_variant_idx',
+       'operating_expenses_created_by_idx','orders_confirmed_by_idx','orders_created_by_idx',
+       'product_images_variant_product_idx'
+     )),
+  24,
+  'all 24 missing foreign-key indexes were added'
+);
+
 select ok(
   not exists (
     select 1
@@ -82,7 +103,7 @@ select is(
      and tablename in ('products','product_variants','product_images')
      and roles @> array['authenticated']::name[]
      and cmd in ('INSERT','UPDATE','DELETE')
-     and qual like '%is_admin%' or with_check like '%is_admin%'),
+     and (coalesce(qual,'') like '%is_admin%' or coalesce(with_check,'') like '%is_admin%')),
   9,
   'catalog mutations retain nine admin-only insert/update/delete policies'
 );
@@ -152,6 +173,18 @@ select ok(
   and has_table_privilege('authenticated','public.product_images','UPDATE')
   and has_table_privilege('authenticated','public.product_images','DELETE'),
   'authenticated retains required catalog mutation privileges'
+);
+
+select ok(
+  exists (
+    select 1 from pg_index i
+    join pg_class t on t.oid=i.indrelid
+    join pg_class x on x.oid=i.indexrelid
+    where t.oid='public.product_images'::regclass
+      and x.relname='product_images_variant_product_idx'
+      and i.indisvalid and i.indpred is null
+  ),
+  'variant/product image foreign-key coverage is full and not partial'
 );
 
 select ok(
