@@ -26,6 +26,8 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
 
   database:
     name: Local Supabase migrations and SQL tests
