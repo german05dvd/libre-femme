@@ -437,7 +437,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
         <div className="ev1-history-lines">{entry.purchase_items.map(item=><span key={item.id}><strong>{item.product_variants?.products?.name??'Producto'} · {item.product_variants?.sku??item.variant_id.slice(0,8)}</strong> {item.quantity} uds. · base {money(Number(item.unit_cost))}/ud. · gastos {money(Number(item.allocated_cost_usd))} · coste final {money(Number(item.unit_cost)+Number(item.allocated_cost_usd)/item.quantity)}/ud.</span>)}</div>
       </article>)}</div>}
     </section>
-    <footer className="ev1-footer">LIBRE FEMME · OPERACIONES DE INVENTARIO · FASE 3</footer>
+    <footer className="ev1-footer">LIBRE FEMME · ABASTECIMIENTO Y COMPRAS</footer>
   </main>
 }
 
