@@ -302,18 +302,16 @@ function CatalogWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
   const imageUrl = (path: string) => supabase?.storage.from('product-images').getPublicUrl(path).data.publicUrl ?? ''
 
   return <main className="cv2-shell">
-    <aside className="cv2-sidebar">
-      <a className="cv2-brand" href="/">LIBRE <i>femme</i></a>
-      <span className="cv2-side-label">ESPACIO DE TRABAJO</span>
-      <div className="cv2-side-active"><span>◈</span> Catálogo</div>
-      <a className="cv2-side-link" href="/admin/entries-v1">↳ Entradas</a>
-      <a className="cv2-side-link" href="/admin/sales-inventory-v1">↳ Ventas e inventario</a>
-      <a className="cv2-side-link" href="/admin/finance-v1">↳ Finanzas</a>
-      <div className="cv2-side-note">Nueva administración<br/>Fase 2 · Catálogo</div>
-      <button className="cv2-signout" onClick={onSignOut}>Cerrar sesión</button>
-    </aside>
     <section className="cv2-main">
       <AdminNavigation active="catalog" email={email} onSignOut={onSignOut} />
+      <section className="admin-page-heading">
+        <div>
+          <span>GESTIÓN DE PRODUCTOS</span>
+          <h1>Catálogo</h1>
+          <p>Organiza productos, variantes y fotografías antes de recibir mercancía.</p>
+        </div>
+        <div className="admin-page-context"><strong>{products.length}</strong><span>productos registrados</span></div>
+      </section>
       {(error || notice) && <div className={error ? 'cv2-alert cv2-alert-error' : 'cv2-alert'}>{error || notice}</div>}
       {creating && <NewProductPanel onCancel={() => { setCreating(false); setDuplicate(null) }} onCreated={async () => { setCreating(false); setDuplicate(null); setNotice('Producto creado. El servidor asignó los SKU.'); await load() }} duplicate={duplicate}/>}
       <div className="cv2-toolbar"><div className="cv2-search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar producto, color o SKU…"/></div><select value={status} onChange={e => setStatus(e.target.value)}><option value="all">Todos los estados</option><option value="draft">Borradores</option><option value="published">Publicados</option><option value="archived">Archivados</option></select><button className="cv2-primary" onClick={() => { setSelected(null); setDuplicate(null); setCreating(true) }}>+ Nuevo producto</button></div>
