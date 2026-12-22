@@ -160,7 +160,7 @@ export default function AdminFinanceV1() {
   return <main className="fin1-shell">
     <AdminNavigation active="finance" onSignOut={() => void supabase?.auth.signOut()} />
     <section className="fin1-intro">
-      <div><span>CONTROL FINANCIERO · FASE 5</span><h1>Finanzas y analítica.</h1><p>Resultados derivados de compras recibidas, ventas confirmadas, devoluciones y coste FIFO.</p></div>
+      <div><span>ANÁLISIS FINANCIERO</span><h1>Finanzas y analítica.</h1><p>Resultados derivados de compras recibidas, ventas confirmadas, devoluciones y coste FIFO.</p></div>
       <button className="admin-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar informes'}</button>
     </section>
     <section className="fin1-period">
