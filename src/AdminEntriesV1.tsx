@@ -337,7 +337,7 @@ function EntriesWorkspace({ email, onSignOut }: { email: string; onSignOut: () =
 
   return <main className="ev1-shell">
     <AdminNavigation active="entries" email={email} onSignOut={onSignOut} />
-    <section className="ev1-intro"><div><span className="ev1-kicker">OPERACIONES · INVENTARIO DE ENTRADA</span><h1>Entradas de mercancía.</h1><p>Registra cada lote por variante, con coste real, precio de venta y gastos asociados.</p></div><button className="ev1-button ev1-button-light" onClick={resetEntry}>＋ Nueva entrada</button></section>
+    <section className="ev1-intro"><div><span className="ev1-kicker">ABASTECIMIENTO · COMPRAS</span><h1>Entradas de mercancía.</h1><p>Registra cada lote por variante, con coste real, precio de venta y gastos asociados.</p></div><button className="ev1-button ev1-button-light" onClick={resetEntry}>＋ Nueva entrada</button></section>
     {loading && <div className="ev1-alert" role="status">Cargando catálogo, proveedores e historial…</div>}
     <AdminFeedback error={error} notice={notice} />
     {importSummary && <p className="ev1-summary-note">{importSummary}</p>}
