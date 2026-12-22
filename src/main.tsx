@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './admin-theme.css'
 import App from './App.tsx'
 import AdminGate from './AdminGate.tsx'
 import AdminCatalogV2 from './AdminCatalogV2.tsx'
