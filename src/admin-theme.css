@@ -1,6 +1,6 @@
 /* Shared operating-system design for every administration module. */
-:root { color-scheme: dark; }
 .cv2-shell, .ev1-shell, .siv1-shell, .fin1-shell, .cf1-shell {
+  color-scheme: dark;
   min-height: 100vh; box-sizing: border-box; margin: 0 !important; max-width: none !important;
   padding: 36px clamp(22px, 4vw, 60px) 64px calc(var(--admin-sidebar-width) + clamp(22px, 4vw, 60px)) !important;
   color: var(--admin-text) !important; background: var(--admin-bg) !important;
@@ -259,3 +259,22 @@
   .cv2-login, .ev1-login, .siv1-login, .fin1-login, .cf1-login { padding:24px !important; }
   .ev1-metrics, .fin1-metrics, .cf1-metrics, .cf1-account-grid { grid-template-columns:1fr 1fr; }
 }
+
+/* Task-level workflow controls in Treasury: one active job at a time. */
+.cf1-section-intro { margin-bottom:15px; }
+.cf1-section-intro h2 { margin:0 0 5px !important; }
+.cf1-section-intro p { margin:0; color:var(--admin-muted); font-size:11px; }
+.cf1-task-tabs {
+  display:flex; flex-wrap:wrap; gap:5px; width:fit-content; max-width:100%;
+  margin:17px 0 22px; padding:4px; border:1px solid var(--admin-border);
+  border-radius:10px; background:var(--admin-bg-deep);
+}
+.cf1-task-tabs button {
+  padding:8px 13px; border:1px solid transparent; border-radius:7px;
+  color:var(--admin-muted); background:transparent; font-size:10px; font-weight:600;
+}
+.cf1-task-tabs button.active {
+  color:#f1f8ff; border-color:rgba(54,168,255,.25); background:var(--admin-accent-soft);
+}
+.cf1-task-tabs button:hover { color:var(--admin-text); background:var(--admin-panel-hover); }
+.cf1-form .cf1-wide { grid-column:1/-1; }
