@@ -4,6 +4,7 @@ import './index.css'
 import './admin-theme.css'
 import App from './App.tsx'
 import AdminGate from './AdminGate.tsx'
+import AdminDashboard from './AdminDashboard.tsx'
 import AdminCatalogV2 from './AdminCatalogV2.tsx'
 import AdminEntriesV1 from './AdminEntriesV1.tsx'
 import AdminSalesInventoryV1 from './AdminSalesInventoryV1.tsx'
@@ -21,6 +22,6 @@ const isCashflowRoute = path === '/admin/cashflow-v1' || path === '/admin/cashfl
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isAdminHomeRoute || isNewCatalogRoute ? <AdminCatalogV2 /> : isEntriesRoute ? <AdminEntriesV1 /> : isSalesInventoryRoute ? <AdminSalesInventoryV1 /> : isFinanceRoute ? <AdminFinanceV1 /> : isCashflowRoute ? <AdminCashflowV1 /> : isLegacyAdminRoute ? <AdminGate /> : <App />}
+    {isAdminHomeRoute ? <AdminDashboard /> : isNewCatalogRoute ? <AdminCatalogV2 /> : isEntriesRoute ? <AdminEntriesV1 /> : isSalesInventoryRoute ? <AdminSalesInventoryV1 /> : isFinanceRoute ? <AdminFinanceV1 /> : isCashflowRoute ? <AdminCashflowV1 /> : isLegacyAdminRoute ? <AdminGate /> : <App />}
   </StrictMode>,
 )
