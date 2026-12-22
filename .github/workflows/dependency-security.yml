@@ -54,6 +54,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           git commit -m "chore(deps): apply compatible npm security updates"
+          git fetch origin main
+          git rebase origin/main
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Re-run main CI after dependency commit
