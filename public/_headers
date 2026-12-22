@@ -17,7 +17,13 @@
 /icons.svg
   Cache-Control: public, max-age=604800
 
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/guia/*
   Cache-Control: public, max-age=0, must-revalidate
 
 /categoria/*
