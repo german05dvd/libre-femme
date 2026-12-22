@@ -29,6 +29,7 @@ create index if not exists operating_expenses_created_by_idx on public.operating
 create index if not exists orders_confirmed_by_idx on public.orders(confirmed_by);
 create index if not exists orders_created_by_idx on public.orders(created_by);
 create index if not exists product_images_variant_product_idx on public.product_images(variant_id, product_id);
+create index if not exists purchases_created_by_idx on public.purchases(created_by);
 
 -- Keep the equivalent product/color/position index; remove only the duplicate.
 drop index if exists public.product_images_color_position_idx;
