@@ -1,7 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import './admin-theme.css'
 import App from './App.tsx'
 import AdminGate from './AdminGate.tsx'
 import AdminDashboard from './AdminDashboard.tsx'
@@ -10,6 +9,7 @@ import AdminEntriesV1 from './AdminEntriesV1.tsx'
 import AdminSalesInventoryV1 from './AdminSalesInventoryV1.tsx'
 import AdminFinanceV1 from './AdminFinanceV1.tsx'
 import AdminCashflowV1 from './AdminCashflowV1.tsx'
+import './admin-theme.css'
 
 const path = window.location.pathname
 const isAdminHomeRoute = path === '/admin' || path === '/admin/' || path === '/admin/login'
