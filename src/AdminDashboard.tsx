@@ -45,7 +45,7 @@ function Login() {
 
 export default function AdminDashboard() {
   const [session, setSession] = useState<Session | null>(null)
-  const [sessionLoading, setSessionLoading] = useState(true)
+  const [sessionLoading, setSessionLoading] = useState(isSupabaseConfigured)
   const [authorized, setAuthorized] = useState(false)
   const [authorizationLoading, setAuthorizationLoading] = useState(false)
   const [metrics, setMetrics] = useState<Metrics>(emptyMetrics)
@@ -53,7 +53,7 @@ export default function AdminDashboard() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!supabase) { setSessionLoading(false); return }
+    if (!supabase) return
     let active = true
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { if (active) setSession(next) })
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
@@ -92,7 +92,7 @@ export default function AdminDashboard() {
     setMetrics({ products: products.count ?? 0, variants: variants.count ?? 0, openPurchases: purchases.count ?? 0, openOrders: orders.count ?? 0 })
     setLoading(false)
   }, [authorized])
-  useEffect(() => { if (authorized) void loadMetrics() }, [authorized, loadMetrics])
+  useEffect(() => { if (authorized) void Promise.resolve().then(loadMetrics) }, [authorized, loadMetrics])
 
   async function signOut() {
     if (!supabase) return
