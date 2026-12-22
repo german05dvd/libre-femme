@@ -278,3 +278,13 @@
 }
 .cf1-task-tabs button:hover { color:var(--admin-text); background:var(--admin-panel-hover); }
 .cf1-form .cf1-wide { grid-column:1/-1; }
+
+/* Keep the public storefront palette untouched; only admin login surfaces get the dark canvas. */
+html:has(.erp-login), body:has(.erp-login), #root:has(.erp-login),
+html:has(.cv2-login), body:has(.cv2-login), #root:has(.cv2-login),
+html:has(.ev1-login), body:has(.ev1-login), #root:has(.ev1-login),
+html:has(.siv1-login), body:has(.siv1-login), #root:has(.siv1-login),
+html:has(.fin1-login), body:has(.fin1-login), #root:has(.fin1-login),
+html:has(.cf1-login), body:has(.cf1-login), #root:has(.cf1-login) {
+  background: var(--admin-bg) !important;
+}
