@@ -1,6 +1,21 @@
 begin;
 select plan(18);
 
+select diag(
+  'Foreign keys without a matching full index: ' || coalesce((
+    select string_agg(c.conrelid::regclass::text || '.' || c.conname, ', ' order by c.conrelid::regclass::text,c.conname)
+    from pg_constraint c
+    where c.contype='f' and c.connamespace='public'::regnamespace
+      and not exists (
+        select 1 from pg_index i
+        where i.indrelid=c.conrelid and i.indisvalid and i.indpred is null
+          and (select array_agg(k.attnum::smallint order by k.ord)
+               from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+               where k.ord<=cardinality(c.conkey))=c.conkey
+      )
+  ), 'none')
+);
+
 select is(
   (select count(*)::integer from pg_indexes
    where schemaname='public'
