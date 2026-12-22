@@ -19,9 +19,24 @@ type Product = {
   category: string
   description: string
   variants: Variant[]
-  images: { url: string; alt: string; color_hex: string | null }[]
+  images: { url: string; alt: string; color_hex: string | null; variant_id: string | null }[]
 }
 type CartLine = { key: string; product: Product; variant: Variant; quantity: number }
+
+function getProductGallery(product: Product, variant: Variant | undefined) {
+  if (!variant) return product.images.filter((image) => image.variant_id === null && image.color_hex === null)
+  const skuImages = product.images.filter((image) => image.variant_id === variant.id)
+  if (skuImages.length) return skuImages
+
+  const activeHex = variant.color_hex?.trim().toLowerCase() || null
+  const colorImages = activeHex
+    ? product.images.filter((image) => image.variant_id === null && image.color_hex?.trim().toLowerCase() === activeHex)
+    : []
+  if (colorImages.length) return colorImages
+
+  const generalImages = product.images.filter((image) => image.variant_id === null && image.color_hex === null)
+  return generalImages.length ? generalImages : product.images.filter((image) => image.variant_id === null)
+}
 
 const whatsappNumber = '5358352149'
 const colorNames: Record<string, string> = { rose: 'rosa arcilla', chocolate: 'chocolate', cream: 'crema', sand: 'arena', olive: 'oliva', clay: 'arcilla', plum: 'ciruela' }
@@ -336,13 +351,18 @@ function App() {
         }
         return
       }
-      const [{ data: variantRows, error: variantError }, { data: imageRows }] = await Promise.all([
+      const [
+        { data: variantRows, error: variantError },
+        { data: imageRows, error: imageError },
+        { data: colorRows, error: colorError },
+        { data: colorImageRows, error: colorImageError },
+        { data: skuImageRows, error: skuImageError },
+      ] = await Promise.all([
         client.from('public_catalog_variants').select('id, product_id, size, color, sale_price, quantity_on_hand'),
         client.from('public_catalog_images').select('id, product_id, storage_path, alt_text, position').order('position'),
-      ])
-      const [{ data: colorRows, error: colorError }, { data: variantImageRows, error: variantImageError }] = await Promise.all([
         client.from('public_catalog_variant_colors').select('id, color_hex'),
         client.from('public_catalog_variant_images').select('id, product_id, color_hex, storage_path, alt_text, position').order('position'),
+        client.from('public_catalog_variant_sku_images').select('id, product_id, variant_id, storage_path, alt_text, position').order('position'),
       ])
       if (cancelled) return
       if (variantError) {
@@ -350,31 +370,73 @@ function App() {
         setLoading(false)
         return
       }
-      if (colorError || variantImageError) {
-        setCatalogError('No pudimos cargar los colores o las fotografías por variante. Comprueba que la migración del catálogo esté aplicada en Supabase.')
+      if (imageError || colorError || colorImageError || skuImageError) {
+        setCatalogError('No pudimos cargar todas las fotografías o colores del catálogo. Comprueba los permisos de las vistas públicas en Supabase.')
         setLoading(false)
         return
       }
+
+      // Index the response rows once. This avoids repeatedly scanning the full
+      // variants/images arrays for each product as the catalog grows.
+      const variantsByProduct = new Map<string, NonNullable<typeof variantRows>>()
+      for (const variant of variantRows ?? []) {
+        const group = variantsByProduct.get(variant.product_id) ?? []
+        group.push(variant)
+        variantsByProduct.set(variant.product_id, group)
+      }
+      const imagesByProduct = new Map<string, NonNullable<typeof imageRows>>()
+      for (const image of imageRows ?? []) {
+        const group = imagesByProduct.get(image.product_id) ?? []
+        group.push(image)
+        imagesByProduct.set(image.product_id, group)
+      }
+      const colorImagesByProduct = new Map<string, NonNullable<typeof colorImageRows>>()
+      for (const image of colorImageRows ?? []) {
+        const group = colorImagesByProduct.get(image.product_id) ?? []
+        group.push(image)
+        colorImagesByProduct.set(image.product_id, group)
+      }
+      const skuImagesByProduct = new Map<string, NonNullable<typeof skuImageRows>>()
+      for (const image of skuImageRows ?? []) {
+        const group = skuImagesByProduct.get(image.product_id) ?? []
+        group.push(image)
+        skuImagesByProduct.set(image.product_id, group)
+      }
+      const colorHexByVariant = new Map((colorRows ?? []).map((item) => [item.id, item.color_hex]))
+
       const nextProducts: Product[] = (productRows ?? []).map((row) => {
-        const productImages = (imageRows ?? []).filter((item) => item.product_id === row.id).map((image) => ({ ...image, color_hex: null as string | null }))
-        const variantImages = (variantImageRows ?? []).filter((item) => item.product_id === row.id)
-        const images = [...productImages, ...variantImages]
-          .map((image) => {
-            const imagePath = image.storage_path as string
-            const url = imagePath.startsWith('https://') || imagePath.startsWith('http://')
-              ? imagePath
-              : client.storage.from('product-images').getPublicUrl(imagePath).data.publicUrl
-            return { url, alt: image.alt_text || row.name, color_hex: image.color_hex }
-          })
+        const imageRowsForProduct = [
+          ...(imagesByProduct.get(row.id) ?? []).map((image) => ({ ...image, color_hex: null as string | null, variant_id: null as string | null })),
+          ...(colorImagesByProduct.get(row.id) ?? []).map((image) => ({ ...image, variant_id: null as string | null })),
+          ...(skuImagesByProduct.get(row.id) ?? []).map((image) => ({ ...image, color_hex: null as string | null })),
+        ]
+        const images = imageRowsForProduct.map((image) => {
+          const imagePath = image.storage_path as string
+          const url = imagePath.startsWith('https://') || imagePath.startsWith('http://')
+            ? imagePath
+            : client.storage.from('product-images').getPublicUrl(imagePath).data.publicUrl
+          return {
+            url,
+            alt: image.alt_text || row.name,
+            color_hex: image.color_hex ?? null,
+            variant_id: image.variant_id ?? null,
+          }
+        })
         return {
           id: row.id,
           name: row.name,
           slug: row.slug,
           category: row.category || 'Otros',
           description: row.description || 'Una pieza elegida para ti.',
-          variants: (variantRows ?? [])
-            .filter((variant) => variant.product_id === row.id)
-            .map((variant) => ({ id: variant.id, size: variant.size, color: variant.color, color_hex: (colorRows ?? []).find((item) => item.id === variant.id)?.color_hex ?? null, sale_price: Number(variant.sale_price), is_available: Number(variant.quantity_on_hand ?? 0) > 0, stock_quantity: Math.max(0, Number(variant.quantity_on_hand ?? 0)) })),
+          variants: (variantsByProduct.get(row.id) ?? []).map((variant) => ({
+            id: variant.id,
+            size: variant.size,
+            color: variant.color,
+            color_hex: colorHexByVariant.get(variant.id) ?? null,
+            sale_price: Number(variant.sale_price),
+            is_available: Number(variant.quantity_on_hand ?? 0) > 0,
+            stock_quantity: Math.max(0, Number(variant.quantity_on_hand ?? 0)),
+          })),
           images,
         }
       }).filter((product) => product.variants.length > 0)
@@ -415,9 +477,7 @@ function App() {
         const next = { ...current }
         products.forEach((product) => {
           const variant = product.variants.find((item) => item.id === selectedVariants[product.id]) ?? product.variants[0]
-          const activeHex = variant?.color_hex?.trim().toLowerCase() || null
-          const colorImages = activeHex ? product.images.filter((image) => image.color_hex?.trim().toLowerCase() === activeHex) : []
-          const gallery = colorImages.length ? colorImages : product.images.filter((image) => image.color_hex === null)
+          const gallery = getProductGallery(product, variant)
           if (gallery.length > 1) next[product.id] = ((current[product.id] ?? 0) + 1) % gallery.length
         })
         return next
@@ -632,7 +692,7 @@ function App() {
               return <article className="product-card" key={product.id} style={{ animationDelay: `${index * 65}ms` }}>
                 <div className={`product-art product-art-${visualColor}`} role="button" tabIndex={0} aria-label={`Ver detalles de ${product.name}`} onClick={() => openProduct(product)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openProduct(product) } }}>
                   <span className="product-number">{String(index + 1).padStart(2, '0')}</span>
-                  {(() => { const selectedHex = selectedVariant.color_hex?.trim().toLowerCase() || null; const colorImages = selectedHex ? product.images.filter(image => image.color_hex?.trim().toLowerCase() === selectedHex) : []; const gallery = colorImages.length > 0 ? colorImages : product.images.filter(image => image.color_hex === null); return gallery.length > 0 ? <>
+                  {(() => { const gallery = getProductGallery(product, selectedVariant); return gallery.length > 0 ? <>
                     <img className="catalog-product-image" src={gallery[(selectedProductImages[product.id] ?? 0) % gallery.length].url} alt={gallery[(selectedProductImages[product.id] ?? 0) % gallery.length].alt} loading="lazy" />
                     {gallery.length > 1 && <div className="product-gallery-arrows" onClick={(event) => event.stopPropagation()} aria-label={`Fotografías de ${product.name}`}>
                       <button type="button" aria-label="Fotografía anterior" onClick={() => setSelectedProductImages(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) - 1 + gallery.length) % gallery.length }))}>‹</button>
@@ -674,10 +734,7 @@ function App() {
 
       {selectedProduct && (() => {
         const activeVariant = selectedProduct.variants.find(item => item.id === selectedVariants[selectedProduct.id]) ?? selectedProduct.variants[0]
-        const activeHex = activeVariant.color_hex?.trim().toLowerCase() || null
-        const colorGallery = activeHex ? selectedProduct.images.filter(image => image.color_hex?.trim().toLowerCase() === activeHex) : []
-        const generalGallery = selectedProduct.images.filter(image => image.color_hex === null)
-        const gallery = colorGallery.length ? colorGallery : (generalGallery.length ? generalGallery : selectedProduct.images)
+        const gallery = getProductGallery(selectedProduct, activeVariant)
         const imageIndex = (selectedProductImages[selectedProduct.id] ?? 0) % Math.max(gallery.length, 1)
         const currentImage = gallery[imageIndex]
         const sizes = [...new Set(selectedProduct.variants.map(item => item.size).filter(Boolean))]
