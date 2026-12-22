@@ -1,8 +1,10 @@
 import './admin-navigation.css'
 
-type Section = 'catalog' | 'entries' | 'sales' | 'finance' | 'cashflow'
+type Section = 'overview' | 'catalog' | 'entries' | 'sales' | 'finance' | 'cashflow'
 
-const links: { id: Section; number: string; label: string; description: string; href: string }[] = [
+const overviewLink = { id: 'overview' as const, number: '00', label: 'Resumen', description: 'Actividad y siguiente paso', href: '/admin' }
+
+const links: { id: Exclude<Section, 'overview'>; number: string; label: string; description: string; href: string }[] = [
   { id: 'catalog', number: '01', label: 'Catálogo', description: 'Productos y variantes', href: '/admin/catalog-v2' },
   { id: 'entries', number: '02', label: 'Entradas', description: 'Compras y costes', href: '/admin/entries-v1' },
   { id: 'sales', number: '03', label: 'Ventas e inventario', description: 'Pedidos y existencias', href: '/admin/sales-inventory-v1' },
@@ -32,7 +34,13 @@ export default function AdminNavigation({
       </div>
 
       <nav aria-label="Flujo de trabajo">
-        <p className="admin-nav-group-title">OPERACIÓN</p>
+        <p className="admin-nav-group-title">GENERAL</p>
+        <a href={overviewLink.href} aria-current={active === 'overview' ? 'page' : undefined} className={active === 'overview' ? 'admin-nav-link is-active' : 'admin-nav-link'}>
+          <span className="admin-nav-number">{overviewLink.number}</span>
+          <span className="admin-nav-copy"><strong>{overviewLink.label}</strong><small>{overviewLink.description}</small></span>
+          {active === 'overview' && <span className="admin-nav-indicator" aria-hidden="true" />}
+        </a>
+        <p className="admin-nav-group-title admin-nav-workflow-label">FLUJO OPERATIVO</p>
         {links.map((link) => (
           <a
             key={link.id}
