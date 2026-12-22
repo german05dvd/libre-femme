@@ -1,0 +1,18 @@
+begin;
+select plan(14);
+select has_view('public','admin_financial_sales','financial sales view exists');
+select has_view('public','admin_financial_purchases','financial purchases view exists');
+select has_view('public','admin_financial_inventory','financial inventory view exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'gross_sales_usd'), 'admin_financial_sales.gross_sales_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'returned_sales_usd'), 'admin_financial_sales.returned_sales_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'net_sales_usd'), 'admin_financial_sales.net_sales_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'original_fifo_cost_usd'), 'admin_financial_sales.original_fifo_cost_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'net_cost_of_sales_usd'), 'admin_financial_sales.net_cost_of_sales_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_sales' and column_name = 'gross_profit_usd'), 'admin_financial_sales.gross_profit_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_purchases' and column_name = 'landed_cost_usd'), 'admin_financial_purchases.landed_cost_usd exists');
+select ok(exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'admin_financial_inventory' and column_name = 'inventory_value_usd'), 'admin_financial_inventory.inventory_value_usd exists');
+select ok(not has_table_privilege('anon','public.admin_financial_sales','select'), 'anonymous role cannot read financial sales');
+select has_function('public','admin_financial_summary',array['date','date'],'bounded financial summary RPC exists');
+select ok(not has_function_privilege('anon','public.admin_financial_summary(date,date)','execute'), 'anonymous role cannot execute financial summary RPC');
+select * from finish();
+rollback;
