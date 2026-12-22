@@ -32,6 +32,8 @@ create index if not exists product_images_variant_product_idx on public.product_
 
 -- Keep the equivalent product/color/position index; remove only the duplicate.
 drop index if exists public.product_images_color_position_idx;
+create index if not exists product_images_product_color_position_idx
+  on public.product_images(product_id, color_hex, position);
 
 -- Reduce authenticated SELECT policy checks to one policy per table.
 -- Anonymous storefront access stays restricted to published catalog rows.
