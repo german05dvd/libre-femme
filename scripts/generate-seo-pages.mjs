@@ -116,15 +116,31 @@ async function main() {
     return
   }
 
-  const [products, variants, images] = await Promise.all([
+  const [products, variants, images, colorImages, skuImages] = await Promise.all([
     fetchPublic('public_catalog_products', 'select=id,name,slug,description,category&order=name.asc'),
     fetchPublic('public_catalog_variants', 'select=product_id,sale_price,quantity_on_hand'),
     fetchPublic('public_catalog_images', 'select=product_id,storage_path,alt_text,position&order=position.asc'),
+    fetchPublic('public_catalog_variant_images', 'select=product_id,color_hex,storage_path,alt_text,position&order=position.asc'),
+    fetchPublic('public_catalog_variant_sku_images', 'select=product_id,variant_id,storage_path,alt_text,position&order=position.asc'),
   ])
 
+  // Group rows once rather than filtering every complete result set per product.
+  const variantsByProduct = new Map()
+  for (const variant of variants) {
+    const rows = variantsByProduct.get(variant.product_id) || []
+    rows.push(variant)
+    variantsByProduct.set(variant.product_id, rows)
+  }
+  const imagesByProduct = new Map()
+  for (const image of [...images, ...colorImages, ...skuImages]) {
+    const rows = imagesByProduct.get(image.product_id) || []
+    rows.push(image)
+    imagesByProduct.set(image.product_id, rows)
+  }
+
   const productsWithData = products.map((product) => {
-    const productVariants = variants.filter((variant) => variant.product_id === product.id)
-    const productImages = images.filter((image) => image.product_id === product.id)
+    const productVariants = variantsByProduct.get(product.id) || []
+    const productImages = (imagesByProduct.get(product.id) || [])
       .map((image) => ({ url: publicImageUrl(image.storage_path), alt: image.alt_text || product.name }))
       .filter((image) => image.url)
     return { ...product, variants: productVariants, images: productImages }
@@ -225,7 +241,6 @@ async function main() {
       '@type': 'Product',
       name: product.name,
       description: product.description || product.name,
-      sku: product.slug,
       category: product.category,
       url: canonical,
       image: imageUrls,
