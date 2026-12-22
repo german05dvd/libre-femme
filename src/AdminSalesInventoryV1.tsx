@@ -196,7 +196,7 @@ export default function AdminSalesInventoryV1() {
 
   return <main className="siv1-shell">
     <AdminNavigation active="sales" onSignOut={() => void supabase?.auth.signOut()} />
-    <section className="siv1-intro"><div><span>OPERACIONES · FASE 4</span><h1>Ventas e inventario.</h1><p>Ventas confirmadas, devoluciones trazables y existencias respaldadas por movimientos.</p></div><button className="admin-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar datos'}</button></section>
+    <section className="siv1-intro"><div><span>OPERACIÓN COMERCIAL</span><h1>Ventas e inventario.</h1><p>Ventas confirmadas, devoluciones trazables y existencias respaldadas por movimientos.</p></div><button className="admin-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar datos'}</button></section>
     <AdminFeedback error={error} notice={notice} />
     <div className="siv1-tabs"><button className={tab === 'sales' ? 'active' : ''} onClick={() => setTab('sales')}>Ventas <b>{pendingOrders}</b></button><button className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>Inventario</button></div>
     {tab === 'sales' ? <>
