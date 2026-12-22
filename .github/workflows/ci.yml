@@ -32,7 +32,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Dependency security audit
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
 
   database:
     name: Local Supabase migrations and SQL tests
