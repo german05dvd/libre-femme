@@ -69,7 +69,7 @@ export default function AdminNavigation({
             <strong>Administración</strong>
             <small title={email || 'Cuenta autorizada'}>{email || 'Cuenta autorizada'}</small>
           </span>
-          <button type="button" onClick={onSignOut} aria-label="Cerrar sesión" title="Cerrar sesión">↗</button>
+          <button type="button" onClick={onSignOut} aria-label="Cerrar sesión" title="Cerrar sesión">Salir</button>
         </div>
       </div>
     </aside>
