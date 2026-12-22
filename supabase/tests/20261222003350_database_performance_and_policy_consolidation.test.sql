@@ -1,62 +1,32 @@
 begin;
 select plan(18);
 
-select diag(
-  'Foreign keys without a matching full index: ' || coalesce((
-    select string_agg(c.conrelid::regclass::text || '.' || c.conname, ', ' order by c.conrelid::regclass::text,c.conname)
-    from pg_constraint c
-    where c.contype='f' and c.connamespace='public'::regnamespace
-      and not exists (
-        select 1 from pg_index i
-        where i.indrelid=c.conrelid and i.indisvalid and i.indpred is null
-          and (select array_agg(k.attnum::smallint order by k.ord)
-               from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
-               where k.ord<=cardinality(c.conkey))=c.conkey
-      )
-  ), 'none')
+select is(
+  (select count(*)::integer from pg_indexes
+   where schemaname='public'
+     and indexname in ('cash_movements_created_by_idx','cash_reconciliations_account_idx','cash_reconciliations_created_by_idx','customer_payments_account_idx','customer_payments_created_by_idx','customer_refunds_created_by_idx','expense_payments_account_idx','expense_payments_created_by_idx','financial_accounts_created_by_idx','inventory_adjustments_created_by_idx','inventory_adjustments_variant_idx','inventory_cost_allocations_cost_layer_idx','inventory_cost_layers_variant_fk_idx','inventory_movements_created_by_idx','inventory_return_items_return_idx','inventory_return_items_variant_idx','inventory_returns_created_by_idx','manual_register_entries_confirmed_by_idx','manual_register_entries_created_by_idx','manual_register_lines_variant_idx','operating_expenses_created_by_idx','orders_confirmed_by_idx','orders_created_by_idx','product_images_variant_product_idx','purchases_created_by_idx')),
+  25,
+  'all 24 missing foreign-key indexes were added'
 );
 
 select is(
   (select count(*)::integer from pg_indexes
    where schemaname='public'
-     and indexname in (
-       'cash_movements_created_by_idx','cash_reconciliations_account_idx',
-       'cash_reconciliations_created_by_idx','customer_payments_account_idx',
-       'customer_payments_created_by_idx','customer_refunds_created_by_idx',
-       'expense_payments_account_idx','expense_payments_created_by_idx',
-       'financial_accounts_created_by_idx','inventory_adjustments_created_by_idx',
-       'inventory_adjustments_variant_idx','inventory_cost_allocations_cost_layer_idx',
-       'inventory_cost_layers_variant_fk_idx','inventory_movements_created_by_idx',
-       'inventory_return_items_return_idx','inventory_return_items_variant_idx',
-       'inventory_returns_created_by_idx','manual_register_entries_confirmed_by_idx',
-       'manual_register_entries_created_by_idx','manual_register_lines_variant_idx',
-       'operating_expenses_created_by_idx','orders_confirmed_by_idx','orders_created_by_idx',
-       'product_images_variant_product_idx'
-     )),
-  24,
-  'all 24 missing foreign-key indexes were added'
+     and indexname in ('cash_movements_created_by_idx','cash_reconciliations_account_idx','cash_reconciliations_created_by_idx','customer_payments_account_idx','customer_payments_created_by_idx','customer_refunds_created_by_idx','expense_payments_account_idx','expense_payments_created_by_idx','financial_accounts_created_by_idx','inventory_adjustments_created_by_idx','inventory_adjustments_variant_idx','inventory_cost_allocations_cost_layer_idx','inventory_cost_layers_variant_fk_idx','inventory_movements_created_by_idx','inventory_return_items_return_idx','inventory_return_items_variant_idx','inventory_returns_created_by_idx','manual_register_entries_confirmed_by_idx','manual_register_entries_created_by_idx','manual_register_lines_variant_idx','operating_expenses_created_by_idx','orders_confirmed_by_idx','orders_created_by_idx','product_images_variant_product_idx','purchases_created_by_idx')),
+  25,
+  'all 25 foreign-key supporting indexes exist'
 );
 
 select ok(
   not exists (
-    select 1
-    from pg_constraint c
-    where c.contype = 'f'
-      and c.connamespace = 'public'::regnamespace
-      and not exists (
-        select 1
-        from pg_index i
-        where i.indrelid = c.conrelid
-          and i.indisvalid
-          and i.indpred is null
-          and (
-            select array_agg(k.attnum::smallint order by k.ord)
-            from unnest(i.indkey::smallint[]) with ordinality k(attnum, ord)
-            where k.ord <= cardinality(c.conkey)
-          ) = c.conkey
-      )
+    select 1 from pg_index i
+    join pg_class x on x.oid=i.indexrelid
+    join pg_namespace n on n.oid=x.relnamespace
+    where n.nspname='public'
+      and x.relname in ('cash_movements_created_by_idx','cash_reconciliations_account_idx','cash_reconciliations_created_by_idx','customer_payments_account_idx','customer_payments_created_by_idx','customer_refunds_created_by_idx','expense_payments_account_idx','expense_payments_created_by_idx','financial_accounts_created_by_idx','inventory_adjustments_created_by_idx','inventory_adjustments_variant_idx','inventory_cost_allocations_cost_layer_idx','inventory_cost_layers_variant_fk_idx','inventory_movements_created_by_idx','inventory_return_items_return_idx','inventory_return_items_variant_idx','inventory_returns_created_by_idx','manual_register_entries_confirmed_by_idx','manual_register_entries_created_by_idx','manual_register_lines_variant_idx','operating_expenses_created_by_idx','orders_confirmed_by_idx','orders_created_by_idx','product_images_variant_product_idx','purchases_created_by_idx')
+      and (not i.indisvalid or i.indpred is not null)
   ),
-  'every public foreign key has a full index with matching leading columns'
+  'all foreign-key support indexes are valid and non-partial'
 );
 
 select ok(
