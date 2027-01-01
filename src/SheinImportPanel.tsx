@@ -140,7 +140,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   async function createDraftProducts() {
     if (!supabase || !rows.length) return
     if (!quantityConfirmed && rows.some(row => row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
-    const pending = groups.filter(group => !sourceProductIds[group.externalProductId])
+    const pending = groups.filter(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))
     if (!pending.length) { setMessage('Todos los productos ya están vinculados a productos LIBRE. Vincula las variantes pendientes en la tabla.'); return }
     setBusy('create-drafts'); setError('')
     const createdRows: Array<{ row: SheinImportRow; variant: ImportVariant }> = []
