@@ -128,8 +128,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     setMessage('Gemini está normalizando automáticamente los nombres y categorías…')
     const all: Suggestion[] = []
     try {
-      for (let offset = 0; offset < pendingGroups.length; offset += 25) {
-        const batch = pendingGroups.slice(offset, offset + 25)
+      for (let offset = 0; offset < pendingGroups.length; offset += 10) {
+        const batch = pendingGroups.slice(offset, offset + 10)
         const { data, error: invokeError } = await supabase.functions.invoke('shein-catalog-enrich', {
           body: { products: batch.map(group => ({ externalProductId: group.externalProductId, originalTitle: group.originalTitle, sourceUrl: group.sourceUrl })) },
         })
