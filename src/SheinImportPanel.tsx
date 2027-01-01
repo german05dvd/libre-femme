@@ -265,9 +265,9 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       <button type="button" className="erp-icon-button" onClick={onClose} aria-label="Cerrar importador">×</button>
     </div>
     <div className="shein-import-upload">
-      <div><strong>{fileName || 'Selecciona el Excel de Share-A-Cart'}</strong><small>Formato .xlsx · no modifica existencias hasta registrar la entrada</small></div>
+      <div><strong>{fileName || 'Importa tu carrito de Share-A-Cart'}</strong><small>Excel .xlsx · no modifica existencias hasta registrar la entrada</small></div>
       <input ref={fileRef} className="erp-hidden-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }}/>
-      <button type="button" className="erp-button secondary" onClick={() => fileRef.current?.click()} disabled={busy === 'read'}>{busy === 'read' ? 'Leyendo…' : 'Elegir Excel'}</button>
+      <button type="button" className="erp-button secondary" onClick={() => fileRef.current?.click()} disabled={busy === 'read'}>{busy === 'read' ? 'Leyendo Excel…' : 'Importar Excel'}</button>
     </div>
     {error && <p className="erp-validation-note">{error}</p>}
     {message && <p className="erp-inline-note">{message}</p>}
