@@ -23,7 +23,6 @@ const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'curren
 
 export default function SheinImportPanel({ variants, onImport, onClose }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [fileName, setFileName] = useState('')
   const [rows, setRows] = useState<SheinImportRow[]>([])
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({})
@@ -34,19 +33,17 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [aiError, setAiError] = useState('')
-  const [quantityConfirmed, setQuantityConfirmed] = useState(false)
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
 
   async function readFile(file: File) {
     if (!supabase) { setError('Supabase no está configurado.'); return }
     if (file.size > 20 * 1024 * 1024) { setError('El Excel supera el límite de 20 MB.'); return }
-    setBusy('read'); setError(''); setMessage(''); setAiError(''); setQuantityConfirmed(false)
+    setBusy('read'); setError(''); setMessage(''); setAiError('')
     try {
       const data = await parseXlsx(file)
       const parsed = parseSheinCart(data.headers, data.rows)
       setRows(parsed)
-      setFileName(file.name)
       const next: Record<string, string> = {}
       const { data: productLinks, error: productLinksError } = await supabase.from('supplier_product_sources')
         .select('external_product_id,product_id,normalized_title,suggested_category,ai_metadata').eq('supplier', 'shein')
@@ -75,6 +72,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       setSourceProductIds(linkedProducts)
       setDraftNames(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedName ?? fallbackName(row.originalTitle)])))
       setDraftCategories(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedCategory ?? 'Otros'])))
+      await enrichProducts(groupSheinProducts(parsed), previousSuggestions)
       for (const row of parsed) {
         const exact = (variantLinks ?? []).find(link => link.external_product_id === row.externalProductId
           && link.attribute_fingerprint === fingerprint(row) && link.variant_id)
@@ -88,19 +86,23 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         }
       }
       setMapping(next)
-      setMessage('Excel leído: ' + parsed.length + ' líneas y ' + new Set(parsed.map(row => row.externalProductId)).size + ' productos SHEIN. Revisa las cantidades y las variantes antes de añadir.')
     } catch (cause) {
       setRows([])
       setError(cause instanceof Error ? cause.message : 'No se pudo leer el Excel.')
     } finally { setBusy('') }
   }
 
-  async function enrich() {
-    if (!supabase || !groups.length) return
-    setBusy('ai'); setAiError('')
+  async function enrichProducts(targetGroups: ReturnType<typeof groupSheinProducts>, existing: Record<string, Suggestion>) {
+    if (!supabase || !targetGroups.length) return
+    const pendingGroups = targetGroups.filter(group => !existing[group.externalProductId])
+    if (!pendingGroups.length) {
+      setMessage('Los nombres de estos productos ya estaban normalizados y guardados.')
+      return
+    }
+    setBusy('ai')
+    setAiError('')
+    setMessage('Gemini está normalizando automáticamente los nombres y categorías…')
     const all: Suggestion[] = []
-    const pendingGroups = groups.filter(group => !suggestions[group.externalProductId])
-    if (!pendingGroups.length) { setMessage('Todos los productos ya tienen una propuesta guardada en la memoria de LIBRE.'); return }
     try {
       for (let offset = 0; offset < pendingGroups.length; offset += 25) {
         const batch = pendingGroups.slice(offset, offset + 25)
@@ -109,37 +111,43 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         })
         if (invokeError) {
           const context = (invokeError as { context?: unknown }).context
-          const payload = context instanceof Response ? await context.clone().json().catch(() => null) as { error?: string } | null : null
-          throw new Error(payload?.error ?? invokeError.message)
+          let detail = ''
+          if (context instanceof Response) {
+            const payload = await context.clone().json().catch(() => null) as { error?: string; code?: string; status?: number } | null
+            detail = [payload?.code, payload?.error, payload?.status ? 'HTTP ' + payload.status : ''].filter(Boolean).join(' · ')
+          } else if (context && typeof context === 'object') {
+            const value = context as { status?: number; statusText?: string }
+            detail = [value.status ? 'HTTP ' + value.status : '', value.statusText].filter(Boolean).join(' · ')
+          }
+          throw new Error([detail, invokeError.message].filter(Boolean).join(' — '))
         }
-        if (data?.error) throw new Error(data.error)
-        all.push(...(data?.products ?? []))
+        if (data?.error) throw new Error([data.code, data.error, data.status ? 'HTTP ' + data.status : ''].filter(Boolean).join(' — '))
+        const received = Array.isArray(data?.products) ? data.products as Suggestion[] : []
+        if (received.length !== batch.length) throw new Error('Gemini respondió con ' + received.length + ' de ' + batch.length + ' productos. Revisa la configuración de la función y vuelve a intentarlo.')
+        all.push(...received)
       }
       const indexed: Record<string, Suggestion> = {}
       all.forEach(item => { indexed[item.externalProductId] = item })
       setSuggestions(current => ({ ...current, ...indexed }))
       setDraftNames(current => {
         const next = { ...current }
-        for (const item of all) {
-          const group = groups.find(candidate => candidate.externalProductId === item.externalProductId)
-          if (!next[item.externalProductId] || next[item.externalProductId] === (group ? fallbackName(group.originalTitle) : '')) next[item.externalProductId] = item.suggestedName
-        }
+        for (const item of all) next[item.externalProductId] = item.suggestedName
         return next
       })
       setDraftCategories(current => {
         const next = { ...current }
-        for (const item of all) if (!next[item.externalProductId] || next[item.externalProductId] === 'Otros') next[item.externalProductId] = item.suggestedCategory
+        for (const item of all) next[item.externalProductId] = item.suggestedCategory
         return next
       })
-      setMessage('Gemini ha propuesto nombres y categorías para ' + all.length + ' productos. Revisa cada sugerencia; no se publica ni se crea nada automáticamente.')
+      setMessage('Gemini normalizó automáticamente ' + all.length + ' nombres.')
     } catch (cause) {
-      setAiError(cause instanceof Error ? cause.message : 'No se pudo conectar con Gemini.')
-    } finally { setBusy('') }
+      setAiError(cause instanceof Error ? cause.message : 'Error desconocido al procesar con Gemini.')
+      setMessage('')
+    }
   }
 
   async function createDraftProducts() {
     if (!supabase || !rows.length) return
-    if (!quantityConfirmed && rows.some(row => row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
     const pending = groups.filter(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))
     if (!pending.length) { setMessage('Todos los productos ya están vinculados a productos LIBRE. Vincula las variantes pendientes en la tabla.'); return }
     setBusy('create-drafts'); setError('')
@@ -211,7 +219,6 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   async function saveMappingsAndImport() {
     if (!supabase) return
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))
-    if (selected.length && !quantityConfirmed) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
     setBusy('save'); setError('')
     const newlyLinkedProducts: Record<string, string> = {}
     try {
@@ -259,62 +266,38 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     } finally { setBusy('') }
   }
 
-  return <section className="erp-picker shein-import-panel">
-    <div className="erp-picker-head">
-      <div><h3>Importar carrito de SHEIN</h3><p>Lee el Excel de Share-A-Cart, reconoce productos anteriores y conserva los identificadores originales.</p></div>
-      <button type="button" className="erp-icon-button" onClick={onClose} aria-label="Cerrar importador">×</button>
-    </div>
-    <div className="shein-import-upload">
-      <div><strong>{fileName || 'Importa tu carrito de Share-A-Cart'}</strong><small>Excel .xlsx · no modifica existencias hasta registrar la entrada</small></div>
+  return <section className="erp-picker shein-import-panel" aria-label="Importar Excel de SHEIN">
+    {rows.length === 0 && <div className="shein-import-upload">
       <input ref={fileRef} className="erp-hidden-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }}/>
-      <button type="button" className="erp-button secondary" onClick={() => fileRef.current?.click()} disabled={busy === 'read'}>{busy === 'read' ? 'Leyendo Excel…' : 'Importar Excel'}</button>
-    </div>
-    {error && <p className="erp-validation-note">{error}</p>}
-    {message && <p className="erp-inline-note">{message}</p>}
+      <button type="button" className="erp-button primary" onClick={() => fileRef.current?.click()} disabled={busy === 'read'}>{busy === 'read' ? 'Leyendo Excel…' : 'Importar Excel'}</button>
+    </div>}
+    {busy === 'read' && <p className="erp-inline-note" role="status">Leyendo y validando el archivo…</p>}
+    {busy === 'ai' && <p className="erp-inline-note" role="status">Gemini está normalizando los nombres automáticamente…</p>}
+    {error && <p className="erp-validation-note" role="alert">{error}</p>}
+    {aiError && <div className="erp-validation-note" role="alert"><strong>No se pudo completar la normalización con Gemini.</strong><p>{aiError}</p><button type="button" className="erp-button secondary" onClick={() => void enrichProducts(groups, suggestions)} disabled={busy === 'ai'}>Reintentar Gemini</button></div>}
+    {message && <p className="erp-inline-note" role="status">{message}</p>}
     {rows.length > 0 && <>
-      <div className="shein-import-summary">
-        <span><strong>{groups.length}</strong> productos</span>
-        <span><strong>{rows.length}</strong> líneas/variantes</span>
-        <span><strong>{matched.length}</strong> vinculadas</span>
-        <span><strong>{money(rows.reduce((sum, row) => sum + row.landedUnitCostUsd * row.quantity, 0))}</strong> coste importado</span>
+      <div className="shein-draft-section">
+        <div className="erp-picker-variant-head"><strong>Productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} por crear</span></div>
+        <p>Gemini asigna automáticamente el nombre comercial y la categoría. Los productos nuevos se crearán como borradores ocultos.</p>
+        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy !== '' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear productos nuevos'}</button>
       </div>
-      <div className="shein-import-actions">
-        <p>El factor ×1.08 se aplica solo al precio del Excel. Todas las cantidades iniciales están sujetas a revisión.</p>
-        <button type="button" className="erp-button secondary" onClick={() => void enrich()} disabled={busy === 'ai'}>{busy === 'ai' ? 'Gemini está analizando…' : '✦ Sugerir nombres y categorías con Gemini'}</button>
-      </div>
-      <label className="shein-quantity-confirm"><input type="checkbox" checked={quantityConfirmed} onChange={event => setQuantityConfirmed(event.target.checked)}/><span><strong>He revisado las cantidades del carrito.</strong><small>Share-A-Cart exporta 1 por defecto; confirmar esto evita recibir cantidades equivocadas.</small></span></label>
-      {aiError && <p className="erp-validation-note">{aiError}</p>}
-      <section className="shein-draft-section">
-        <div className="erp-picker-variant-head"><strong>Preparar productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} sin vincular</span></div>
-        <p>Los borradores se crean ocultos, con precio de venta $0 y peso pendiente. No se publican ni se registra inventario hasta que completes la revisión.</p>
-        <p>Si el carrito mezcla productos que ya existen y productos nuevos, guarda primero los vínculos existentes; después crea los borradores restantes.</p>
-        <div className="shein-draft-grid">{groups.map(group => {
-          const linked = Boolean(sourceProductIds[group.externalProductId])
-          const suggestion = suggestions[group.externalProductId]
-          return <article key={group.externalProductId}>
-            <div><strong>{draftNames[group.externalProductId] || suggestion?.suggestedName || 'Nuevo producto'}</strong><small>SHEIN {group.externalProductId} · {group.rows.length} variante(s) {linked ? '· Ya vinculado' : '· Nuevo'}</small></div>
-            <label>Nombre comercial<input value={draftNames[group.externalProductId] ?? ''} onChange={event => setDraftNames(current => ({ ...current, [group.externalProductId]: event.target.value }))} disabled={linked}/></label>
-            <label>Categoría<input value={draftCategories[group.externalProductId] ?? 'Otros'} onChange={event => setDraftCategories(current => ({ ...current, [group.externalProductId]: event.target.value }))} disabled={linked}/></label>
-          </article>
-        })}</div>
-        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy === 'create-drafts' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear borradores y añadir variantes a la entrada'}</button>
-      </section>
       <div className="erp-table-wrap">
         <table className="erp-data-table shein-import-table">
-          <thead><tr><th>Producto SHEIN / ID</th><th>Variante origen</th><th>Cantidad</th><th>Precio ×1.08</th><th>Vincular con LIBRE</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Variante</th><th>Cantidad</th><th>Coste</th><th>Vincular con LIBRE</th></tr></thead>
           <tbody>{rows.map(row => {
             const suggestion = suggestions[row.externalProductId]
             return <tr key={row.rowNumber}>
-              <td><strong>{suggestion?.suggestedName ?? row.originalTitle}</strong><small>ID {row.externalProductId} · línea {row.rowNumber}</small>{suggestion && <small>{suggestion.suggestedCategory} · confianza {Math.round(suggestion.confidence * 100)}%</small>}</td>
+              <td><strong>{suggestion?.suggestedName ?? draftNames[row.externalProductId] ?? row.originalTitle}</strong><small>ID SHEIN {row.externalProductId}</small></td>
               <td>{row.sizeNormalized ?? row.sizeRaw ?? 'Sin talla'}<small>{row.sourceSku ?? 'Sin SKU'}{row.attributes.length ? ' · ' + row.attributes.map(attr => attr.attr_value_id).join('/') : ''}</small>{row.warnings.map(warning => <small className='shein-warning' key={warning}>{warning}</small>)}</td>
-              <td><input aria-label={'Cantidad SHEIN fila ' + row.rowNumber} type="number" min="1" step="1" value={row.quantity} onChange={event => setRows(current => current.map(item => item.rowNumber === row.rowNumber ? { ...item, quantity: Math.max(1, Math.trunc(Number(event.target.value) || 1)), warnings: item.warnings.filter(warning => !warning.startsWith('Cantidad exportada')) } : item))}/>{row.warnings.some(warning => warning.startsWith('Cantidad exportada')) && <small className="shein-warning">Confirmar cantidad</small>}</td>
+              <td><input aria-label={'Cantidad SHEIN fila ' + row.rowNumber} type="number" min="1" step="1" value={row.quantity} onChange={event => setRows(current => current.map(item => item.rowNumber === row.rowNumber ? { ...item, quantity: Math.max(1, Math.trunc(Number(event.target.value) || 1)), warnings: item.warnings.filter(warning => !warning.startsWith('Cantidad exportada')) } : item))}/></td>
               <td>{row.currency === 'USD' ? money(row.landedUnitCostUsd) : 'Revisar moneda'}<small>Original {row.currency === 'USD' ? money(row.priceUsd) : row.priceUsd.toFixed(2) + ' ' + row.currency}</small></td>
               <td><select aria-label={'Variante LIBRE fila ' + row.rowNumber} value={mapping[row.rowNumber] ?? ''} disabled={row.currency !== 'USD' || row.warnings.some(warning => warning.startsWith('Precio no válido'))} onChange={event => setMapping(current => ({ ...current, [row.rowNumber]: event.target.value }))}><option value="">Sin vincular — elegir…</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variant.products?.name ?? 'Producto'} · {variant.color ?? 'Color único'} · {variant.size ?? 'Única'} · {variant.sku}</option>)}</select></td>
             </tr>
           })}</tbody>
         </table>
       </div>
-      <div className="erp-picker-footer"><span>{matched.filter(row => row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido'))).length} de {rows.length} líneas válidas USD vinculadas. Las líneas con precio inválido o moneda distinta no se añadirán.</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy === 'save'}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar memoria y añadir a entrada' : 'Guardar memoria SHEIN'}</button></div>
+      <div className="erp-picker-footer"><span>{matched.length} de {rows.length} líneas vinculadas</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy !== ''}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar vínculos y añadir a entrada' : 'Guardar vínculos'}</button></div>
     </>}
   </section>
 }
