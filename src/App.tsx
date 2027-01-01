@@ -685,7 +685,7 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
-      <header className={`site-header persistent-navbar nav-${navbarSection} ${navbarVisible ? 'is-visible' : ''}`} aria-label="Navegación de la tienda">
+      <header className={`site-header persistent-navbar nav-${navbarSection} ${navbarVisible ? 'is-visible' : ''}`} aria-label="Navegación de la tienda" aria-hidden={!navbarVisible} inert={!navbarVisible}>
         {navbarSection === 'posthero' ? <nav className="persistent-nav-links" aria-label="Navegación principal">
           <a href="#coleccion">Colección</a><a href="#talleres">Talleres</a>
         </nav> : navbarSection === 'collection' ? <button className="nav-icon-button nav-search-trigger" type="button" aria-label="Buscar productos" onClick={() => {
@@ -735,7 +735,7 @@ function App() {
           {!catalogError && loading && <div className="no-results" role="status"><h3>Estamos preparando la colección…</h3><p>Un momento, estamos cargando las piezas publicadas.</p></div>}
           {!catalogError && !loading && <div className="product-grid">
             {visibleProducts.map((product, index) => {
-              const selectedVariant = product.variants.find((variant) => variant.id === selectedVariants[product.id]) ?? product.variants[0]
+              const selectedVariant = product.variants.find((variant) => variant.id === selectedVariants[product.id]) ?? product.variants.find((variant) => variant.is_available) ?? product.variants[0]
               const colors = [...new Set(product.variants.map((variant) => variant.color).filter((color): color is string => Boolean(color)))]
               const sizes = [...new Set(product.variants.map((variant) => variant.size).filter((size): size is string => Boolean(size)))]
               const visualColor = (selectedVariant.color ?? fallbackColors[index % fallbackColors.length]).toLowerCase().replace(/[^a-z]/g, '')
@@ -807,13 +807,21 @@ function App() {
           </div>
         </section>
 
-
+        <footer className="storefront-footer">
+          <a className="wordmark" href="/" aria-label="LIBRE femme, inicio">LIBRE <span>femme</span></a>
+          <p>Prendas que hablan de ti. Elige con libertad, combina con intención y viste a tu manera.</p>
+          <nav aria-label="Enlaces de la tienda">
+            <a href="#coleccion">COLECCIÓN</a>
+            <a href="#talleres">TALLERES · 2027</a>
+          </nav>
+          <span className="storefront-footer-year">© 2027 LIBRE FEMME</span>
+        </footer>
       </main>
 
 
 
       {selectedProduct && (() => {
-        const activeVariant = selectedProduct.variants.find(item => item.id === selectedVariants[selectedProduct.id]) ?? selectedProduct.variants[0]
+        const activeVariant = selectedProduct.variants.find(item => item.id === selectedVariants[selectedProduct.id]) ?? selectedProduct.variants.find(item => item.is_available) ?? selectedProduct.variants[0]
         const gallery = getProductGallery(selectedProduct, activeVariant)
         const imageIndex = (selectedProductImages[selectedProduct.id] ?? 0) % Math.max(gallery.length, 1)
         const currentImage = gallery[imageIndex]
