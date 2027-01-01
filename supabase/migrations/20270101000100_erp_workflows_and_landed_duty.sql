@@ -11,6 +11,11 @@ create unique index if not exists orders_sale_request_id_uidx
   on public.orders (sale_request_id)
   where sale_request_id is not null;
 
+-- Preserve the unit weight as of each receipt. Later edits to the live variant
+-- must not rewrite the landed-cost basis of a historical purchase.
+alter table public.purchase_items
+  add column if not exists weight_lb_snapshot numeric(12,4);
+
 -- Import duties may arrive in several batches after merchandise has been received.
 -- Each batch is retained as an immutable financial event with a weight/date/amount.
 create table if not exists public.purchase_duty_batches (
@@ -317,6 +322,12 @@ begin
     null, p_request_id, null, null, coalesce(p_purchase_date, current_date),
     p_notes, p_items, '[]'::jsonb
   );
+  update public.purchase_items pi
+  set weight_lb_snapshot = (x.value->>'weight_lb')::numeric
+  from jsonb_array_elements(p_items) as x(value)
+  where pi.purchase_id = purchase_id
+    and pi.variant_id = (x.value->>'variant_id')::uuid;
+
   perform public.confirm_purchase_receipt(purchase_id);
   return purchase_id;
 end;
@@ -391,17 +402,15 @@ begin
   if exists (
     select 1
     from public.purchase_items pi
-    join public.product_variants pv on pv.id = pi.variant_id
     where pi.purchase_id = p_purchase_id
-      and (pv.weight_lb is null or pv.weight_lb <= 0)
+      and (pi.weight_lb_snapshot is null or pi.weight_lb_snapshot <= 0)
   ) then
     raise exception 'Complete the unit weight in pounds for every variant before allocating import duties';
   end if;
 
-  select sum(pi.quantity * pv.weight_lb)
+  select sum(pi.quantity * pi.weight_lb_snapshot)
   into total_weight
   from public.purchase_items pi
-  join public.product_variants pv on pv.id = pi.variant_id
   where pi.purchase_id = p_purchase_id;
 
   if total_weight is null or total_weight <= 0 then
@@ -424,9 +433,8 @@ begin
 
   for item_row in
     select pi.id, pi.variant_id, pi.quantity,
-           (pi.quantity * pv.weight_lb)::numeric as allocation_weight
+           (pi.quantity * pi.weight_lb_snapshot)::numeric as allocation_weight
     from public.purchase_items pi
-    join public.product_variants pv on pv.id = pi.variant_id
     where pi.purchase_id = p_purchase_id
     order by pi.id
   loop
