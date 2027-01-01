@@ -1,0 +1,741 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import AdminNavigation from './AdminNavigation'
+import AdminFeedback from './AdminFeedback'
+import { useAdminAccess } from './AdminERPAccess'
+import { supabase } from './lib/supabase'
+import { readZipFiles } from './lib/entry-import'
+import './admin-erp.css'
+
+type Product = {
+  id: string
+  name: string
+  slug: string
+  category: string | null
+  description: string | null
+  status: string
+}
+type Variant = {
+  id: string
+  product_id: string
+  sku: string
+  color: string | null
+  color_hex: string | null
+  size: string | null
+  sale_price: number
+  weight_lb: number | null
+  is_active: boolean
+  products: Product | null
+}
+type Image = {
+  id: string
+  product_id: string
+  variant_id: string | null
+  color_hex: string | null
+  storage_path: string
+  position: number
+}
+type EntryLine = {
+  variantId: string
+  sku: string
+  productId: string
+  productName: string
+  color: string | null
+  colorHex: string | null
+  size: string | null
+  salePrice: string
+  weightLb: string
+  quantity: string
+  unitCost: string
+}
+type Purchase = {
+  id: string
+  purchase_date: string
+  notes: string | null
+  status: string
+  created_at: string
+}
+type DutyBatch = {
+  id: string
+  purchase_id: string
+  received_on: string
+  amount_usd: number
+  weight_lb: number
+}
+type EntryItem = {
+  id: string
+  purchase_id: string
+  variant_id: string
+  quantity: number
+  unit_cost: number
+  allocated_cost_usd: number
+  unit_sale_price_usd: number | null
+  product_variants: { sku: string; color: string | null; size: string | null; products: { name: string } | null } | null
+}
+type ZipImage = { name: string; sku: string; variant: Variant; blob: Blob }
+
+const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value || 0))
+const localDate = () => {
+  const date = new Date()
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+const emptyLine = (variant: Variant): EntryLine => ({
+  variantId: variant.id,
+  sku: variant.sku,
+  productId: variant.product_id,
+  productName: variant.products?.name ?? 'Producto',
+  color: variant.color,
+  colorHex: variant.color_hex,
+  size: variant.size,
+  salePrice: String(variant.sale_price),
+  weightLb: String(variant.weight_lb ?? ''),
+  quantity: '1',
+  unitCost: '',
+})
+
+export default function AdminEntriesERP() {
+  const { session, authorized, loading: accessLoading, signOut } = useAdminAccess()
+  const [variants, setVariants] = useState<Variant[]>([])
+  const [images, setImages] = useState<Image[]>([])
+  const [purchases, setPurchases] = useState<Purchase[]>([])
+  const [itemsByPurchase, setItemsByPurchase] = useState<Record<string, EntryItem[]>>({})
+  const [dutyByPurchase, setDutyByPurchase] = useState<Record<string, DutyBatch[]>>({})
+  const [purchaseDate, setPurchaseDate] = useState(localDate())
+  const [notes, setNotes] = useState('')
+  const [lines, setLines] = useState<EntryLine[]>([])
+  const [selectedLineId, setSelectedLineId] = useState('')
+  const [query, setQuery] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [selectedProductId, setSelectedProductId] = useState('')
+  const [pickerSelections, setPickerSelections] = useState<Record<string, string>>({})
+  const [pickerQuantities, setPickerQuantities] = useState<Record<string, string>>({})
+  const [createOpen, setCreateOpen] = useState(false)
+  const [productName, setProductName] = useState('')
+  const [productCategory, setProductCategory] = useState('')
+  const [productDescription, setProductDescription] = useState('')
+  const [productColors, setProductColors] = useState([{ name: '', hex: '#777777' }])
+  const [productSizes, setProductSizes] = useState('S, M, L')
+  const [newSalePrice, setNewSalePrice] = useState('')
+  const [newWeight, setNewWeight] = useState('')
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const [duplicateColor, setDuplicateColor] = useState('')
+  const [duplicateHex, setDuplicateHex] = useState('#777777')
+  const [duplicateSize, setDuplicateSize] = useState('')
+  const [duplicatePrice, setDuplicatePrice] = useState('')
+  const [duplicateWeight, setDuplicateWeight] = useState('')
+  const [duplicateQuantity, setDuplicateQuantity] = useState('1')
+  const [editOpen, setEditOpen] = useState(false)
+  const [editColor, setEditColor] = useState('')
+  const [editHex, setEditHex] = useState('#777777')
+  const [editSize, setEditSize] = useState('')
+  const [editPrice, setEditPrice] = useState('')
+  const [editWeight, setEditWeight] = useState('')
+  const [editCost, setEditCost] = useState('')
+  const [editQuantity, setEditQuantity] = useState('')
+  const [zipBusy, setZipBusy] = useState(false)
+  const [zipSummary, setZipSummary] = useState('')
+  const [historyOpen, setHistoryOpen] = useState(true)
+  const [activePurchase, setActivePurchase] = useState('')
+  const [dutyDate, setDutyDate] = useState(localDate())
+  const [dutyAmount, setDutyAmount] = useState('')
+  const [dutyWeight, setDutyWeight] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const requestId = useRef(crypto.randomUUID())
+  const dutyRequestId = useRef(crypto.randomUUID())
+  const zipInput = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(async () => {
+    if (!supabase || !authorized) return
+    setLoading(true)
+    setError('')
+    const [variantResult, imageResult, purchaseResult] = await Promise.all([
+      supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)').eq('is_active', true).order('sku'),
+      supabase.from('product_images').select('id,product_id,variant_id,color_hex,storage_path,position').order('position'),
+      supabase.from('purchases').select('id,purchase_date,notes,status,created_at').eq('status', 'received').order('created_at', { ascending: false }).limit(60),
+    ])
+    const failure = variantResult.error || imageResult.error || purchaseResult.error
+    if (failure) {
+      setError('No se pudieron cargar los datos de recepción: ' + failure.message)
+      setLoading(false)
+      return
+    }
+    const nextVariants = (variantResult.data ?? []) as unknown as Variant[]
+    const nextImages = (imageResult.data ?? []) as Image[]
+    const nextPurchases = (purchaseResult.data ?? []) as Purchase[]
+    setVariants(nextVariants)
+    setImages(nextImages)
+    setPurchases(nextPurchases)
+    if (nextPurchases.length) {
+      const ids = nextPurchases.map(purchase => purchase.id)
+      const [itemResult, dutyResult] = await Promise.all([
+        supabase.from('purchase_items').select('id,purchase_id,variant_id,quantity,unit_cost,allocated_cost_usd,unit_sale_price_usd,product_variants(sku,color,size,products(name))').in('purchase_id', ids),
+        supabase.from('purchase_duty_batches').select('id,purchase_id,received_on,amount_usd,weight_lb').in('purchase_id', ids).order('received_on', { ascending: false }),
+      ])
+      if (itemResult.error || dutyResult.error) {
+        setError('La entrada se guardó, pero no se pudo cargar todo el historial: ' + (itemResult.error?.message ?? dutyResult.error?.message))
+      } else {
+        const groupedItems: Record<string, EntryItem[]> = {}
+        for (const item of (itemResult.data ?? []) as unknown as EntryItem[]) {
+          groupedItems[item.purchase_id] = [...(groupedItems[item.purchase_id] ?? []), item]
+        }
+        const groupedDuties: Record<string, DutyBatch[]> = {}
+        for (const batch of (dutyResult.data ?? []) as DutyBatch[]) {
+          groupedDuties[batch.purchase_id] = [...(groupedDuties[batch.purchase_id] ?? []), batch]
+        }
+        setItemsByPurchase(groupedItems)
+        setDutyByPurchase(groupedDuties)
+      }
+    } else {
+      setItemsByPurchase({})
+      setDutyByPurchase({})
+    }
+    setLoading(false)
+  }, [authorized])
+
+  useEffect(() => { if (authorized) void Promise.resolve().then(load) }, [authorized, load])
+
+  const products = useMemo(() => {
+    const map = new Map<string, Product>()
+    for (const variant of variants) {
+      if (!variant.products || variant.products.status === 'archived') continue
+      map.set(variant.products.id, variant.products)
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [variants])
+
+  const selectedProductVariants = useMemo(() => {
+    const productVariants = variants.filter(variant => variant.product_id === selectedProductId)
+    const normalized = query.trim().toLocaleLowerCase()
+    return productVariants.filter(variant => !normalized || [
+      variant.sku, variant.color ?? '', variant.size ?? '',
+    ].some(value => value.toLocaleLowerCase().includes(normalized)))
+  }, [variants, selectedProductId, query])
+
+  const units = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
+  const merchandiseTotal = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0)
+  const saleValue = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.salePrice) || 0), 0)
+  const totalWeight = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.weightLb) || 0), 0)
+  const imageStatus = (line: EntryLine) => {
+    const exact = images.find(image => image.variant_id === line.variantId)
+    if (exact) return { label: 'SKU listo', ok: true }
+    const colorImage = line.colorHex ? images.find(image => image.product_id === line.productId && image.color_hex?.toLowerCase() === line.colorHex?.toLowerCase()) : undefined
+    if (colorImage) return { label: 'Color listo', ok: true }
+    const general = images.find(image => image.product_id === line.productId && !image.variant_id && !image.color_hex)
+    return general ? { label: 'Foto general', ok: true } : { label: 'Falta foto', ok: false }
+  }
+  const lineErrors = lines.filter(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
+    || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
+    || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) < 0
+    || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
+  const canRegister = lines.length > 0 && lineErrors.length === 0 && Boolean(purchaseDate)
+
+  function addPickerLines() {
+    const selectedIds = Object.keys(pickerSelections).filter(id => pickerSelections[id] === 'on')
+    if (!selectedIds.length) {
+      setError('Marca al menos una variante.')
+      return
+    }
+    setLines(current => {
+      const next = new Map(current.map(line => [line.variantId, line]))
+      for (const id of selectedIds) {
+        const variant = variants.find(item => item.id === id)
+        if (!variant?.products) continue
+        const existing = next.get(id)
+        const requested = Math.max(1, Math.trunc(Number(pickerQuantities[id] ?? '1') || 1))
+        if (existing) next.set(id, { ...existing, quantity: String(Number(existing.quantity) + requested) })
+        else next.set(id, { ...emptyLine(variant), quantity: String(requested) })
+      }
+      return [...next.values()]
+    })
+    setPickerSelections({})
+    setPickerQuantities({})
+    setPickerOpen(false)
+    setNotice('Variantes añadidas. Ajusta cantidad, coste y peso por línea antes de registrar.')
+    setError('')
+  }
+
+  function selectAllForProduct() {
+    const next: Record<string, string> = {}
+    selectedProductVariants.forEach(variant => { next[variant.id] = 'on' })
+    setPickerSelections(next)
+  }
+
+  function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb', value: string) {
+    setLines(current => current.map(line => line.variantId === id ? { ...line, [key]: value } : line))
+  }
+
+  function prepareDuplicate(line: EntryLine) {
+    setSelectedLineId(line.variantId)
+    setDuplicateColor(line.color ?? '')
+    setDuplicateHex(line.colorHex ?? '#777777')
+    setDuplicateSize('')
+    setDuplicatePrice(line.salePrice)
+    setDuplicateWeight(line.weightLb)
+    setDuplicateQuantity('1')
+    setDuplicateOpen(true)
+    setEditOpen(false)
+  }
+
+  function prepareEdit(line: EntryLine) {
+    setSelectedLineId(line.variantId)
+    setEditColor(line.color ?? '')
+    setEditHex(line.colorHex ?? '#777777')
+    setEditSize(line.size ?? '')
+    setEditPrice(line.salePrice)
+    setEditWeight(line.weightLb)
+    setEditCost(line.unitCost)
+    setEditQuantity(line.quantity)
+    setEditOpen(true)
+    setDuplicateOpen(false)
+  }
+
+  async function saveDuplicate(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) return
+    const base = lines.find(line => line.variantId === selectedLineId)
+    const weight = Number(duplicateWeight)
+    const price = Number(duplicatePrice)
+    const quantity = Number(duplicateQuantity)
+    if (!base || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(price) || price < 0
+      || !Number.isInteger(quantity) || quantity < 1 || duplicateCostInvalid()) {
+      setError('Comprueba precio, peso en libras y cantidad de la nueva variante.')
+      return
+    }
+    setBusy('duplicate')
+    setError('')
+    const { data, error: rpcError } = await supabase.rpc('add_inventory_variant', {
+      p_product_id: base.productId,
+      p_color: duplicateColor.trim() || null,
+      p_color_hex: duplicateColor.trim() ? duplicateHex : null,
+      p_size: duplicateSize.trim() || null,
+      p_sale_price: price,
+      p_weight_lb: weight,
+    })
+    if (rpcError || !data) {
+      setBusy('')
+      setError('No se pudo crear la nueva variante: ' + (rpcError?.message ?? 'sin respuesta'))
+      return
+    }
+    const newVariantId = data as string
+    await load()
+    const variantResult = await supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)').eq('id', newVariantId).single()
+    setBusy('')
+    if (variantResult.error || !variantResult.data) {
+      setError('La variante se creó, pero no pudimos recuperar su SKU. Actualiza la pantalla para verla.')
+      return
+    }
+    const variant = variantResult.data as unknown as Variant
+    setLines(current => [...current, { ...emptyLine(variant), quantity: String(quantity), unitCost: base.unitCost }])
+    setSelectedLineId(variant.id)
+    setDuplicateOpen(false)
+    setNotice('Variante duplicada en el mismo producto con nuevo SKU ' + variant.sku + '.')
+  }
+
+  function duplicateCostInvalid() {
+    return false
+  }
+
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) return
+    const current = lines.find(line => line.variantId === selectedLineId)
+    if (!current) return
+    const price = Number(editPrice)
+    const weight = Number(editWeight)
+    const quantity = Number(editQuantity)
+    const cost = Number(editCost)
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(weight) || weight <= 0
+      || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(cost) || cost < 0) {
+      setError('Comprueba precio, coste, cantidad y peso en libras.')
+      return
+    }
+    setBusy('edit')
+    setError('')
+    const { data, error: rpcError } = await supabase.rpc('revise_inventory_variant', {
+      p_variant_id: current.variantId,
+      p_color: editColor.trim() || null,
+      p_color_hex: editColor.trim() ? editHex : null,
+      p_size: editSize.trim() || null,
+      p_sale_price: price,
+      p_weight_lb: weight,
+    })
+    setBusy('')
+    if (rpcError || !data) {
+      setError('No se pudo actualizar la variante: ' + (rpcError?.message ?? 'sin respuesta'))
+      return
+    }
+    const nextId = data as string
+    await load()
+    const variantResult = await supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)').eq('id', nextId).single()
+    if (variantResult.error || !variantResult.data) {
+      setError('La variante se actualizó, pero no pudimos recuperar los datos nuevos.')
+      return
+    }
+    const variant = variantResult.data as unknown as Variant
+    setLines(currentLines => currentLines.map(line => line.variantId === current.variantId ? {
+      ...emptyLine(variant), quantity: String(quantity), unitCost: String(cost),
+    } : line))
+    setSelectedLineId(nextId)
+    setEditOpen(false)
+    setNotice(nextId === current.variantId ? 'Datos actualizados sin cambiar SKU.' : 'Se creó una nueva variante con SKU ' + variant.sku + '. La variante anterior conserva su historial.')
+  }
+
+  async function createProduct(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) return
+    const sizes = [...new Set(productSizes.split(',').map(value => value.trim()).filter(Boolean))]
+    const colors = productColors.filter(color => color.name.trim())
+    const combinations = (colors.length ? colors : [{ name: '', hex: '#777777' }]).flatMap(color =>
+      (sizes.length ? sizes : ['']).map(size => ({ color, size })))
+    const price = Number(newSalePrice)
+    const weight = Number(newWeight)
+    if (!productName.trim() || !Number.isFinite(price) || price < 0 || !Number.isFinite(weight) || weight <= 0 || !combinations.length) {
+      setError('Completa nombre, precio, peso en libras y al menos una combinación.')
+      return
+    }
+    setBusy('create-product')
+    setError('')
+    const slug = productName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    const payload = combinations.map(({ color, size }) => ({
+      color: color.name.trim() || null, color_hex: color.name.trim() ? color.hex : null,
+      size: size || null, sale_price: price, weight_lb: weight, is_active: true,
+    }))
+    const { data, error: rpcError } = await supabase.rpc('create_catalog_product', {
+      p_name: productName.trim(), p_slug: slug, p_category: productCategory.trim(),
+      p_description: productDescription.trim(), p_variants: payload,
+    })
+    setBusy('')
+    if (rpcError || !data) {
+      setError('No se pudo crear el producto: ' + (rpcError?.message ?? 'sin respuesta'))
+      return
+    }
+    const productId = data as string
+    await load()
+    const created = variants.filter(variant => variant.product_id === productId)
+    const [newVariants] = await Promise.all([
+      supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)').eq('product_id', productId),
+    ])
+    const list = (newVariants.data ?? []) as unknown as Variant[]
+    setLines(current => [...current, ...list.map(variant => emptyLine(variant))])
+    setCreateOpen(false)
+    setProductName('')
+    setProductCategory('')
+    setProductDescription('')
+    setProductColors([{ name: '', hex: '#777777' }])
+    setProductSizes('S, M, L')
+    setNewSalePrice('')
+    setNewWeight('')
+    setNotice('Producto y ' + list.length + ' variante(s) creados con SKU automático. Añade cantidades y costes de compra.')
+  }
+
+  async function importPhotoZip(file: File) {
+    if (!supabase) return
+    setZipBusy(true)
+    setError('')
+    setZipSummary('')
+    const results: ZipImage[] = []
+    const problems: string[] = []
+    try {
+      const archive = await readZipFiles(file)
+      for (const item of archive) {
+        const basename = item.name.split('/').pop() ?? item.name
+        const match = basename.match(/^(.*?)(?:__([0-9]+))?\.(jpe?g|png|webp|avif)$/i)
+        if (!match) continue
+        const sku = match[1].trim().toLowerCase()
+        const variant = variants.find(value => value.sku.toLowerCase() === sku)
+        if (!variant) { problems.push(basename + ': SKU no encontrado.'); continue }
+        if (images.some(image => image.variant_id === variant.id)) {
+          problems.push(basename + ': ya tiene fotografía específica de SKU.')
+          continue
+        }
+        if (!item.blob.size || item.blob.size > 25 * 1024 * 1024) {
+          problems.push(basename + ': imagen vacía o demasiado grande.')
+          continue
+        }
+        results.push({ name: basename, sku: variant.sku, variant, blob: item.blob })
+      }
+      if (!results.length) {
+        setZipSummary('No hay nuevas fotografías válidas para variantes sin imagen.')
+        setError(problems.slice(0, 8).join(' '))
+        setZipBusy(false)
+        return
+      }
+      let uploaded = 0
+      const positionByVariant = new Map<string, number>()
+      for (const photo of results) {
+        const bitmap = await createImageBitmap(photo.blob)
+        const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+        const context = canvas.getContext('2d')
+        if (!context) { bitmap.close(); problems.push(photo.name + ': no se pudo optimizar.'); continue }
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+        bitmap.close()
+        const optimized = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('No se pudo convertir la imagen.')), 'image/webp', 0.84))
+        if (optimized.size > 10 * 1024 * 1024) { problems.push(photo.name + ': supera 10 MB tras optimizar.'); continue }
+        const path = photo.variant.product_id + '/variants/' + photo.variant.id + '/' + crypto.randomUUID() + '.webp'
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, optimized, { contentType: 'image/webp', upsert: false })
+        if (uploadError) { problems.push(photo.name + ': ' + uploadError.message); continue }
+        const position = positionByVariant.get(photo.variant.id) ?? 0
+        const { error: imageError } = await supabase.from('product_images').insert({
+          product_id: photo.variant.product_id, variant_id: photo.variant.id, storage_path: path,
+          alt_text: photo.sku, position,
+        })
+        if (imageError) {
+          await supabase.storage.from('product-images').remove([path])
+          problems.push(photo.name + ': no se pudo asociar la imagen: ' + imageError.message)
+          continue
+        }
+        positionByVariant.set(photo.variant.id, position + 1)
+        uploaded++
+      }
+      setZipSummary(uploaded + ' fotografía(s) asociadas a su SKU.' + (problems.length ? ' ' + problems.length + ' archivo(s) omitidos.' : ''))
+      if (problems.length) setError(problems.slice(0, 8).join(' '))
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo procesar el ZIP.')
+    }
+    setZipBusy(false)
+  }
+
+  async function registerEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !canRegister) return
+    const payload = lines.map(line => ({
+      variant_id: line.variantId,
+      quantity: Number(line.quantity),
+      unit_cost: Number(line.unitCost),
+      unit_sale_price: Number(line.salePrice),
+      weight_lb: Number(line.weightLb),
+    }))
+    setBusy('register')
+    setError('')
+    setNotice('')
+    const { data, error: rpcError } = await supabase.rpc('register_purchase_receipt', {
+      p_request_id: requestId.current,
+      p_purchase_date: purchaseDate,
+      p_notes: notes.trim() || null,
+      p_items: payload,
+    })
+    setBusy('')
+    if (rpcError || !data) {
+      setError('No se pudo registrar la entrada. No se aplicó inventario parcialmente: ' + (rpcError?.message ?? 'sin respuesta'))
+      return
+    }
+    setNotice('Entrada recibida y stock actualizado. Compra ' + String(data).slice(0, 8) + '.')
+    setLines([])
+    setSelectedLineId('')
+    setNotes('')
+    requestId.current = crypto.randomUUID()
+    await load()
+  }
+
+  async function addDuty(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !activePurchase) return
+    const amount = Number(dutyAmount)
+    const weight = Number(dutyWeight)
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(weight) || weight <= 0 || !dutyDate) {
+      setError('Indica fecha, importe positivo y peso positivo en libras.')
+      return
+    }
+    setBusy('duty')
+    setError('')
+    setNotice('')
+    const { error: rpcError } = await supabase.rpc('record_purchase_duty_batch', {
+      p_request_id: dutyRequestId.current,
+      p_purchase_id: activePurchase,
+      p_received_on: dutyDate,
+      p_amount_usd: amount,
+      p_weight_lb: weight,
+    })
+    setBusy('')
+    if (rpcError) {
+      setError('No se pudo registrar el lote de impuestos: ' + rpcError.message)
+      return
+    }
+    setDutyAmount('')
+    setDutyWeight('')
+    setDutyDate(localDate())
+    dutyRequestId.current = crypto.randomUUID()
+    setNotice('Lote de impuestos añadido al coste de la entrada.')
+    await load()
+  }
+
+  if (accessLoading) return <main className="erp-login"><p>Comprobando acceso seguro…</p></main>
+  if (!session) return <main className="erp-login"><h1>Inicia sesión</h1><p>Abre la administración para continuar.</p><a href="/admin">Ir al acceso</a></main>
+  if (!authorized) return <main className="erp-login"><h1>Acceso restringido</h1><p>Esta cuenta no está habilitada para administrar el negocio.</p><button onClick={() => void signOut()}>Salir</button></main>
+
+  return <main className="ev1-shell">
+    <AdminNavigation active="entries" email={session.user.email ?? ''} onSignOut={() => void signOut()} />
+    <div className="erp-module">
+      <header className="erp-module-heading">
+        <div><span className="erp-eyebrow">ABASTECIMIENTO · RECEPCIÓN</span><h1>Registrar mercancía</h1><p>Configura la entrada, incorpora los artículos y confirma una sola vez cuando todo esté revisado.</p></div>
+        <button type="button" className="erp-button secondary" onClick={() => { setLines([]); setNotes(''); setPurchaseDate(localDate()); requestId.current = crypto.randomUUID(); setNotice('Nueva recepción preparada.'); setError('') }}>Limpiar entrada</button>
+      </header>
+      <AdminFeedback error={error} notice={notice} />
+      <form onSubmit={registerEntry}>
+        <section className="erp-card">
+          <div className="erp-step-heading"><span>01</span><div><h2>Datos de recepción</h2><p>Solo fecha y una nota interna opcional.</p></div></div>
+          <div className="erp-form-grid two">
+            <label>Fecha de entrada<input type="date" value={purchaseDate} onChange={event => setPurchaseDate(event.target.value)} required/></label>
+            <label className="wide">Notas (opcional)<input value={notes} onChange={event => setNotes(event.target.value)} placeholder="Detalle que quieras conservar en el historial"/></label>
+          </div>
+        </section>
+
+        <section className="erp-card">
+          <div className="erp-step-heading"><span>02</span><div><h2>Artículos recibidos</h2><p>Elige desde el catálogo o crea aquí el producto y sus variantes. La cantidad es la que entra ahora, no el stock anterior.</p></div></div>
+          <div className="erp-action-toolbar">
+            <button type="button" className="erp-button primary" onClick={() => { setPickerOpen(value => !value); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>＋ Cargar del catálogo</button>
+            <button type="button" className="erp-button secondary" onClick={() => { setCreateOpen(value => !value); setPickerOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Crear producto</button>
+            <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareDuplicate(line) }}>Duplicar variante</button>
+            <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareEdit(line) }}>Editar variante</button>
+            <button type="button" className="erp-button secondary" onClick={() => zipInput.current?.click()} disabled={zipBusy}>{zipBusy ? 'Importando fotos…' : 'Importar ZIP de fotos'}</button>
+            <input ref={zipInput} className="erp-hidden-input" type="file" accept=".zip,application/zip" onChange={event => { const file = event.target.files?.[0]; if (file) void importPhotoZip(file); event.currentTarget.value = '' }}/>
+          </div>
+          {zipSummary && <p className="erp-inline-note">{zipSummary}</p>}
+
+          {pickerOpen && <section className="erp-picker">
+            <div className="erp-picker-head"><div><h3>Seleccionar del catálogo</h3><p>Busca el producto, marca todas sus variantes o elige solo las que recibirás.</p></div><button type="button" className="erp-icon-button" onClick={() => setPickerOpen(false)} aria-label="Cerrar">×</button></div>
+            <label className="erp-search"><span>Producto</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar producto, color o SKU"/></label>
+            <div className="erp-picker-products">
+              {products.filter(product => !query.trim() || [product.name, product.category ?? ''].some(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).map(product => (
+                <button type="button" key={product.id} className={selectedProductId === product.id ? 'erp-picker-product active' : 'erp-picker-product'} onClick={() => { setSelectedProductId(product.id); setPickerSelections({}); setPickerQuantities({}); }}>
+                  <strong>{product.name}</strong><small>{product.category || 'Sin categoría'}</small>
+                </button>
+              ))}
+            </div>
+            {selectedProductId && <>
+              <div className="erp-picker-variant-head"><strong>Variantes disponibles</strong><button type="button" className="erp-text-button" onClick={selectAllForProduct}>Seleccionar todas</button></div>
+              <div className="erp-picker-variants">
+                {selectedProductVariants.map(variant => <label className="erp-picker-variant" key={variant.id}>
+                  <input type="checkbox" checked={pickerSelections[variant.id] === 'on'} onChange={event => setPickerSelections(current => ({ ...current, [variant.id]: event.target.checked ? 'on' : 'off' }))}/>
+                  <span className="erp-variant-swatch" style={{ background: variant.color_hex ?? '#59616b' }}/>
+                  <span className="erp-picker-variant-copy"><strong>{variant.color || 'Color único'} · {variant.size || 'Talla única'}</strong><small>{variant.sku} · {money(Number(variant.sale_price))}</small></span>
+                  <span className="erp-quantity-control"><span>Cantidad</span><input type="number" min="1" step="1" value={pickerQuantities[variant.id] ?? '1'} onChange={event => setPickerQuantities(current => ({ ...current, [variant.id]: event.target.value }))}/></span>
+                </label>)}
+              </div>
+            </>}
+            <div className="erp-picker-footer"><button type="button" className="erp-button secondary" onClick={() => setPickerOpen(false)}>Cancelar</button><button type="button" className="erp-button primary" onClick={addPickerLines} disabled={!Object.values(pickerSelections).some(value => value === 'on')}>Añadir seleccionadas</button></div>
+          </section>}
+
+          {createOpen && <section className="erp-inline-editor">
+            <div className="erp-picker-head"><div><h3>Crear producto para esta recepción</h3><p>El sistema generará los SKU de cada variante automáticamente.</p></div><button type="button" className="erp-icon-button" onClick={() => setCreateOpen(false)}>×</button></div>
+            <div className="erp-form-grid two">
+              <label>Nombre<input value={productName} onChange={event => setProductName(event.target.value)} required/></label>
+              <label>Categoría<input value={productCategory} onChange={event => setProductCategory(event.target.value)}/></label>
+              <label className="wide">Descripción<input value={productDescription} onChange={event => setProductDescription(event.target.value)}/></label>
+              <label>Tallas separadas por coma<input value={productSizes} onChange={event => setProductSizes(event.target.value)} placeholder="XS, S, M, L"/></label>
+              <label>Precio de venta por variante (USD)<input type="number" min="0" step="0.01" value={newSalePrice} onChange={event => setNewSalePrice(event.target.value)} required/></label>
+              <label>Peso unitario (lb)<input type="number" min="0.0001" step="0.0001" value={newWeight} onChange={event => setNewWeight(event.target.value)} required/></label>
+            </div>
+            <div className="erp-color-editor"><div className="erp-picker-variant-head"><strong>Colores y tonos</strong><button type="button" className="erp-text-button" onClick={() => setProductColors(current => [...current, { name: '', hex: '#777777' }])}>＋ Añadir color</button></div>
+              {productColors.map((color, index) => <div className="erp-color-row" key={index}><input placeholder="Color" value={color.name} onChange={event => setProductColors(current => current.map((item, i) => i === index ? { ...item, name: event.target.value } : item))}/><input type="color" value={color.hex} onChange={event => setProductColors(current => current.map((item, i) => i === index ? { ...item, hex: event.target.value } : item))}/><button type="button" className="erp-text-button danger" onClick={() => setProductColors(current => current.filter((_, i) => i !== index))} disabled={productColors.length === 1}>Quitar</button></div>)}
+            </div>
+            <button type="button" className="erp-button primary" onClick={event => { const form = event.currentTarget.closest('.erp-inline-editor'); if (form) { const fake = { preventDefault: () => {} } as FormEvent; void createProduct(fake) } }} disabled={busy === 'create-product'}>{busy === 'create-product' ? 'Creando…' : 'Crear y añadir variantes a la entrada'}</button>
+          </section>}
+
+          {duplicateOpen && <form className="erp-inline-editor" onSubmit={saveDuplicate}>
+            <div className="erp-picker-head"><div><h3>Duplicar variante base</h3><p>Se crea una variante nueva dentro del mismo producto, con SKU propio.</p></div><button type="button" className="erp-icon-button" onClick={() => setDuplicateOpen(false)}>×</button></div>
+            <div className="erp-form-grid three">
+              <label>Color<input value={duplicateColor} onChange={event => setDuplicateColor(event.target.value)}/></label>
+              <label>Tono<input type="color" value={duplicateHex} onChange={event => setDuplicateHex(event.target.value)}/></label>
+              <label>Talla<input value={duplicateSize} onChange={event => setDuplicateSize(event.target.value)}/></label>
+              <label>Precio de venta (USD)<input type="number" min="0" step="0.01" value={duplicatePrice} onChange={event => setDuplicatePrice(event.target.value)} required/></label>
+              <label>Peso (lb)<input type="number" min="0.0001" step="0.0001" value={duplicateWeight} onChange={event => setDuplicateWeight(event.target.value)} required/></label>
+              <label>Cantidad recibida<input type="number" min="1" step="1" value={duplicateQuantity} onChange={event => setDuplicateQuantity(event.target.value)} required/></label>
+            </div>
+            <p className="erp-inline-note">El coste de compra se ajusta después en la fila nueva.</p>
+            <button className="erp-button primary" disabled={busy === 'duplicate'}>{busy === 'duplicate' ? 'Creando variante…' : 'Crear nueva variante'}</button>
+          </form>}
+
+          {editOpen && <form className="erp-inline-editor" onSubmit={saveEdit}>
+            <div className="erp-picker-head"><div><h3>Editar variante seleccionada</h3><p>Si cambias color o talla se crea un SKU nuevo. El anterior conserva su historial.</p></div><button type="button" className="erp-icon-button" onClick={() => setEditOpen(false)}>×</button></div>
+            <div className="erp-form-grid three">
+              <label>Color<input value={editColor} onChange={event => setEditColor(event.target.value)}/></label>
+              <label>Tono<input type="color" value={editHex} onChange={event => setEditHex(event.target.value)}/></label>
+              <label>Talla<input value={editSize} onChange={event => setEditSize(event.target.value)}/></label>
+              <label>Precio venta (USD)<input type="number" min="0" step="0.01" value={editPrice} onChange={event => setEditPrice(event.target.value)} required/></label>
+              <label>Peso (lb)<input type="number" min="0.0001" step="0.0001" value={editWeight} onChange={event => setEditWeight(event.target.value)} required/></label>
+              <label>Coste compra unit. (USD)<input type="number" min="0" step="0.01" value={editCost} onChange={event => setEditCost(event.target.value)} required/></label>
+              <label>Cantidad recibida<input type="number" min="1" step="1" value={editQuantity} onChange={event => setEditQuantity(event.target.value)} required/></label>
+            </div>
+            <button className="erp-button primary" disabled={busy === 'edit'}>{busy === 'edit' ? 'Guardando…' : 'Guardar variante y fila'}</button>
+          </form>}
+
+          <div className="erp-table-wrap">
+            <table className="erp-data-table">
+              <thead><tr><th>Producto / SKU</th><th>Variante</th><th>Foto</th><th>Cantidad entrada</th><th>Coste unit. USD</th><th>Venta unit. USD</th><th>Peso unit. lb</th><th>Total compra</th><th/></tr></thead>
+              <tbody>
+                {lines.map(line => {
+                  const photo = imageStatus(line)
+                  return <tr key={line.variantId} className={selectedLineId === line.variantId ? 'selected' : ''} onClick={() => setSelectedLineId(line.variantId)}>
+                    <td><strong>{line.productName}</strong><small>{line.sku}</small></td>
+                    <td>{line.color || '—'} · {line.size || 'Talla única'}</td>
+                    <td><span className={photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
+                    <td><input aria-label={'Cantidad ' + line.sku} type="number" min="1" step="1" value={line.quantity} onChange={event => updateLine(line.variantId, 'quantity', event.target.value)}/></td>
+                    <td><input aria-label={'Coste ' + line.sku} type="number" min="0" step="0.01" value={line.unitCost} placeholder="0.00" onChange={event => updateLine(line.variantId, 'unitCost', event.target.value)}/></td>
+                    <td><input aria-label={'Precio venta ' + line.sku} type="number" min="0" step="0.01" value={line.salePrice} onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/></td>
+                    <td><input aria-label={'Peso ' + line.sku} type="number" min="0.0001" step="0.0001" value={line.weightLb} placeholder="lb" onChange={event => updateLine(line.variantId, 'weightLb', event.target.value)}/></td>
+                    <td>{money((Number(line.quantity) || 0) * (Number(line.unitCost) || 0))}</td>
+                    <td><button className="erp-icon-button" type="button" aria-label={'Quitar ' + line.sku} onClick={event => { event.stopPropagation(); setLines(current => current.filter(item => item.variantId !== line.variantId)); if (selectedLineId === line.variantId) setSelectedLineId('') }}>×</button></td>
+                  </tr>
+                })}
+                {!lines.length && <tr><td colSpan={9} className="erp-empty-cell">Carga productos del catálogo o crea el primero para empezar.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) necesitan cantidad, coste de compra, precio de venta y peso en libras válidos.</p>}
+          <div className="erp-entry-summary">
+            <div><span>Variantes</span><strong>{lines.length}</strong></div>
+            <div><span>Unidades</span><strong>{units}</strong></div>
+            <div><span>Peso total</span><strong>{totalWeight.toFixed(2)} lb</strong></div>
+            <div><span>Total compra</span><strong>{money(merchandiseTotal)}</strong></div>
+            <div><span>Valor de venta previsto</span><strong>{money(saleValue)}</strong></div>
+          </div>
+        </section>
+        <div className="erp-form-footer"><span>{canRegister ? 'Todo listo para registrar la recepción.' : 'Completa las filas pendientes para activar el registro.'}</span><button className="erp-button primary large" disabled={!canRegister || busy === 'register'}>{busy === 'register' ? 'Registrando…' : 'Registrar entrada y actualizar inventario'}</button></div>
+      </form>
+
+      <section className="erp-card erp-history">
+        <button type="button" className="erp-history-toggle" onClick={() => setHistoryOpen(value => !value)}><div><span className="erp-eyebrow">HISTORIAL</span><h2>Entradas registradas</h2></div><span>{historyOpen ? 'Ocultar' : 'Ver historial'} ↗</span></button>
+        {historyOpen && <div className="erp-history-list">
+          {purchases.map(purchase => {
+            const items = itemsByPurchase[purchase.id] ?? []
+            const duties = dutyByPurchase[purchase.id] ?? []
+            const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0)
+            const merchandise = items.reduce((sum, item) => sum + item.quantity * Number(item.unit_cost), 0)
+            const landed = merchandise + items.reduce((sum, item) => sum + Number(item.allocated_cost_usd), 0)
+            const expanded = activePurchase === purchase.id
+            return <article className="erp-history-entry" key={purchase.id}>
+              <button type="button" className="erp-history-row" onClick={() => setActivePurchase(expanded ? '' : purchase.id)}>
+                <span><strong>{new Date(purchase.purchase_date + 'T12:00:00').toLocaleDateString('es')}</strong><small>{purchase.notes || 'Sin notas'} · {items.length} variantes · {totalUnits} unidades</small></span>
+                <span><strong>{money(landed)}</strong><small>Mercancía {money(merchandise)} · Impuestos {money(landed - merchandise)}</small></span>
+                <span className="erp-chevron">{expanded ? '−' : '+'}</span>
+              </button>
+              {expanded && <div className="erp-history-detail">
+                <div className="erp-table-wrap"><table className="erp-data-table compact"><thead><tr><th>Producto / SKU</th><th>Unidades</th><th>Compra</th><th>Coste asignado</th><th>Venta</th></tr></thead><tbody>
+                  {items.map(item => <tr key={item.id}><td>{item.product_variants?.products?.name ?? 'Producto'}<small>{item.product_variants?.sku ?? item.variant_id.slice(0, 8)}</small></td><td>{item.quantity}</td><td>{money(item.quantity * Number(item.unit_cost))}</td><td>{money(Number(item.allocated_cost_usd))}</td><td>{money(item.quantity * Number(item.unit_sale_price_usd ?? 0))}</td></tr>)}
+                </tbody></table></div>
+                <div className="erp-duty-heading"><div><h3>Impuestos recibidos</h3><p>Cada llegada se registra por separado y aumenta el coste de adquisición.</p></div></div>
+                <div className="erp-duty-list">{duties.map(batch => <div key={batch.id}><span>{new Date(batch.received_on + 'T12:00:00').toLocaleDateString('es')}</span><strong>{money(Number(batch.amount_usd))}</strong><small>{Number(batch.weight_lb).toFixed(2)} lb</small></div>)}{!duties.length && <p>No hay lotes de impuestos para esta entrada.</p>}</div>
+                <form className="erp-duty-form" onSubmit={addDuty}>
+                  <strong>Registrar nuevo lote de impuesto</strong>
+                  <label>Fecha<input type="date" value={dutyDate} onChange={event => setDutyDate(event.target.value)} required/></label>
+                  <label>Importe USD<input type="number" min="0.01" step="0.01" value={dutyAmount} onChange={event => setDutyAmount(event.target.value)} placeholder="0.00" required/></label>
+                  <label>Peso recibido (lb)<input type="number" min="0.0001" step="0.0001" value={dutyWeight} onChange={event => setDutyWeight(event.target.value)} placeholder="0.00" required/></label>
+                  <button className="erp-button secondary" disabled={busy === 'duty' || !items.length}>{busy === 'duty' ? 'Registrando…' : 'Añadir impuesto'}</button>
+                </form>
+              </div>}
+            </article>
+          })}
+          {!purchases.length && <p className="erp-empty-cell">Todavía no hay entradas registradas.</p>}
+        </div>}
+      </section>
+    </div>
+  </main>
+}
