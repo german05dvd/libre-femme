@@ -80,6 +80,15 @@ const localDate = () => {
   const date = new Date()
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
+type SavedEntryWorkspace = { purchaseDate?: string; notes?: string; lines?: EntryLine[]; sheinOpen?: boolean }
+const ENTRY_WORKSPACE_KEY = 'libre-admin-entry-workspace-v1'
+function readEntryWorkspace(): SavedEntryWorkspace {
+  try {
+    const value = sessionStorage.getItem(ENTRY_WORKSPACE_KEY)
+    return value ? JSON.parse(value) as SavedEntryWorkspace : {}
+  } catch { return {} }
+}
+
 const emptyLine = (variant: Variant): EntryLine => ({
   variantId: variant.id,
   sku: variant.sku,
@@ -101,13 +110,13 @@ export default function AdminEntriesERP() {
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [itemsByPurchase, setItemsByPurchase] = useState<Record<string, EntryItem[]>>({})
   const [dutyByPurchase, setDutyByPurchase] = useState<Record<string, DutyBatch[]>>({})
-  const [purchaseDate, setPurchaseDate] = useState(localDate())
-  const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState<EntryLine[]>([])
+  const [purchaseDate, setPurchaseDate] = useState(() => readEntryWorkspace().purchaseDate || localDate())
+  const [notes, setNotes] = useState(() => readEntryWorkspace().notes || '')
+  const [lines, setLines] = useState<EntryLine[]>(() => readEntryWorkspace().lines || [])
   const [selectedLineId, setSelectedLineId] = useState('')
   const [query, setQuery] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [sheinOpen, setSheinOpen] = useState(false)
+  const [sheinOpen, setSheinOpen] = useState(() => readEntryWorkspace().sheinOpen || false)
   const [selectedProductId, setSelectedProductId] = useState('')
   const [pickerSelections, setPickerSelections] = useState<Record<string, string>>({})
   const [pickerQuantities, setPickerQuantities] = useState<Record<string, string>>({})
@@ -150,6 +159,12 @@ export default function AdminEntriesERP() {
   const dutyRequestId = useRef(crypto.randomUUID())
   const dutyFingerprint = useRef('')
   const zipInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(ENTRY_WORKSPACE_KEY, JSON.stringify({ purchaseDate, notes, lines, sheinOpen }))
+    } catch { /* The entry remains usable if browser storage is unavailable. */ }
+  }, [purchaseDate, notes, lines, sheinOpen])
 
   const load = useCallback(async () => {
     if (!supabase || !authorized) return
@@ -598,7 +613,7 @@ export default function AdminEntriesERP() {
     await load()
   }
 
-  if (accessLoading) return <main className="erp-login"><p>Comprobando acceso seguro…</p></main>
+  if (accessLoading) return <main className="erp-login"><p>Cargando administración…</p></main>
   if (!session) return <main className="erp-login"><h1>Inicia sesión</h1><p>Abre la administración para continuar.</p><a href="/admin">Ir al acceso</a></main>
   if (!authorized) return <main className="erp-login"><h1>Acceso restringido</h1><p>Esta cuenta no está habilitada para administrar el negocio.</p><button onClick={() => void signOut()}>Salir</button></main>
 
