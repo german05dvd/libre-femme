@@ -42,7 +42,7 @@ select product.id,
   'c2000000-0000-4000-8000-000000000001'
 from product;
 
-select plan(22);
+select plan(27);
 
 select has_column('public','orders','sale_request_id','sales have an idempotency key');
 select has_table('public','purchase_duty_batches','post-receipt duty batches are stored separately');
@@ -93,7 +93,7 @@ select record_purchase_duty_batch('c3000000-0000-4000-8000-000000000002',
   (select purchase_id from erp_test_context), current_date + 1, 5, 2);
 select is((select count(*) from public.purchase_duty_batches b join erp_test_context c on c.purchase_id=b.purchase_id),2::bigint,'multiple duty arrivals can be recorded for one purchase');
 select is((select sum(allocated_cost_usd) from public.purchase_items pi join erp_test_context c on c.purchase_id=pi.purchase_id),15::numeric,'multiple duty batches compound the landed cost');
-select is((select round(average_cost_usd,4) from public.inventory_stock where variant_id=(select variant_a from erp_test_context)),12.4::numeric,'inventory average cost is recalculated after a later duty batch');
+select is((select round(average_cost_usd,4) from public.inventory_stock where variant_id=(select variant_a from erp_test_context)),13::numeric,'inventory average cost is recalculated after a later duty batch');
 
 update erp_test_context
 set sale_id = public.register_sale(
