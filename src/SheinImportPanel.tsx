@@ -178,7 +178,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
             p_raw_size: definition.row.sizeRaw, p_normalized_size: definition.row.sizeNormalized,
           })
           if (linkError) throw linkError
-          for (const row of group.rows.filter(item => fingerprint(item) === fingerprint(definition.row) && item.currency === 'USD')) {
+          for (const row of group.rows.filter(item => fingerprint(item) === fingerprint(definition.row) && item.currency === 'USD' && !item.warnings.some(warning => warning.startsWith('Precio no válido')))) {
             createdRows.push({ row, variant })
           }
         }
@@ -195,7 +195,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
 
   async function saveMappingsAndImport() {
     if (!supabase) return
-    const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD')
+    const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))
     setBusy('save'); setError('')
     try {
       for (const group of groups) {
@@ -286,13 +286,13 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
               <td><strong>{suggestion?.suggestedName ?? row.originalTitle}</strong><small>ID {row.externalProductId} · línea {row.rowNumber}</small>{suggestion && <small>{suggestion.suggestedCategory} · confianza {Math.round(suggestion.confidence * 100)}%</small>}</td>
               <td>{row.sizeNormalized ?? row.sizeRaw ?? 'Sin talla'}<small>{row.sourceSku ?? 'Sin SKU'}{row.attributes.length ? ' · ' + row.attributes.map(attr => attr.attr_value_id).join('/') : ''}</small>{row.warnings.map(warning => <small className='shein-warning' key={warning}>{warning}</small>)}</td>
               <td><input aria-label={'Cantidad SHEIN fila ' + row.rowNumber} type="number" min="1" step="1" value={row.quantity} onChange={event => setRows(current => current.map(item => item.rowNumber === row.rowNumber ? { ...item, quantity: Math.max(1, Math.trunc(Number(event.target.value) || 1)), warnings: item.warnings.filter(warning => !warning.startsWith('Cantidad exportada')) } : item))}/>{row.warnings.some(warning => warning.startsWith('Cantidad exportada')) && <small className="shein-warning">Confirmar cantidad</small>}</td>
-              <td>{row.currency === 'USD' ? money(row.landedUnitCostUsd) : 'Revisar moneda'}<small>Original {money(row.priceUsd)} {row.currency}</small></td>
-              <td><select aria-label={'Variante LIBRE fila ' + row.rowNumber} value={mapping[row.rowNumber] ?? ''} disabled={row.currency !== 'USD'} onChange={event => setMapping(current => ({ ...current, [row.rowNumber]: event.target.value }))}><option value="">Sin vincular — elegir…</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variant.products?.name ?? 'Producto'} · {variant.color ?? 'Color único'} · {variant.size ?? 'Única'} · {variant.sku}</option>)}</select></td>
+              <td>{row.currency === 'USD' ? money(row.landedUnitCostUsd) : 'Revisar moneda'}<small>Original {row.currency === 'USD' ? money(row.priceUsd) : row.priceUsd.toFixed(2) + ' ' + row.currency}</small></td>
+              <td><select aria-label={'Variante LIBRE fila ' + row.rowNumber} value={mapping[row.rowNumber] ?? ''} disabled={row.currency !== 'USD' || row.warnings.some(warning => warning.startsWith('Precio no válido'))} onChange={event => setMapping(current => ({ ...current, [row.rowNumber]: event.target.value }))}><option value="">Sin vincular — elegir…</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variant.products?.name ?? 'Producto'} · {variant.color ?? 'Color único'} · {variant.size ?? 'Única'} · {variant.sku}</option>)}</select></td>
             </tr>
           })}</tbody>
         </table>
       </div>
-      <div className="erp-picker-footer"><span>{matched.filter(row => row.currency === 'USD').length} de {rows.length} líneas USD vinculadas. Las no USD no se añadirán.</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy === 'save'}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar memoria y añadir a entrada' : 'Guardar memoria SHEIN'}</button></div>
+      <div className="erp-picker-footer"><span>{matched.filter(row => row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido'))).length} de {rows.length} líneas válidas USD vinculadas. Las líneas con precio inválido o moneda distinta no se añadirán.</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy === 'save'}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar memoria y añadir a entrada' : 'Guardar memoria SHEIN'}</button></div>
     </>}
   </section>
 }
