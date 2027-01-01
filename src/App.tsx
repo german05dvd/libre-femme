@@ -477,30 +477,6 @@ function App() {
   }, [categoryPath, productPath])
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem('libre-femme-cart-v1', JSON.stringify(cart))
-    } catch {
-      // The bag remains usable for this session if browser storage is unavailable.
-    }
-  }, [cart])
-
-  useEffect(() => {
-    if (loading || catalogError) return
-    setCart((current) => {
-      const next: Record<string, number> = {}
-      let changed = false
-      for (const [key, quantity] of Object.entries(current)) {
-        const [productId, variantId] = key.split('::')
-        const variant = products.find((product) => product.id === productId)?.variants.find((item) => item.id === variantId)
-        const safeQuantity = Math.min(quantity, variant?.stock_quantity ?? 0)
-        if (safeQuantity > 0) next[key] = safeQuantity
-        if (safeQuantity !== quantity) changed = true
-      }
-      return changed ? next : current
-    })
-  }, [products, loading, catalogError])
-
-  useEffect(() => {
     if (!cartOpen && !selectedProduct) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -573,7 +549,27 @@ function App() {
     () => products.filter((product) => (activeCategory === 'Todo' || product.category === activeCategory) && `${product.name} ${product.category} ${product.description}`.toLocaleLowerCase('es').includes(searchTerm.trim().toLocaleLowerCase('es'))),
     [products, activeCategory, searchTerm],
   )
-  const cartItems: CartLine[] = Object.entries(cart).flatMap(([key, quantity]) => {
+  const validatedCart = useMemo(() => {
+    if (loading || catalogError) return cart
+    const next: Record<string, number> = {}
+    for (const [key, quantity] of Object.entries(cart)) {
+      const [productId, variantId] = key.split('::')
+      const variant = products.find((product) => product.id === productId)?.variants.find((item) => item.id === variantId)
+      const safeQuantity = Math.min(quantity, variant?.stock_quantity ?? 0)
+      if (safeQuantity > 0) next[key] = safeQuantity
+    }
+    return next
+  }, [cart, products, loading, catalogError])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('libre-femme-cart-v1', JSON.stringify(validatedCart))
+    } catch {
+      // The bag remains usable for this session if browser storage is unavailable.
+    }
+  }, [validatedCart])
+
+  const cartItems: CartLine[] = Object.entries(validatedCart).flatMap(([key, quantity]) => {
     const [productId, variantId] = key.split('::')
     const product = products.find((item) => item.id === productId)
     const variant = product?.variants.find((item) => item.id === variantId)
