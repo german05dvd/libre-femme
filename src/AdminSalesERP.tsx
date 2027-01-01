@@ -312,10 +312,18 @@ export default function AdminSalesERP() {
         <button type="button" className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>Inventario y ajustes</button>
       </div>
 
-      {tab === 'sell' && <section className="erp-sales-layout">
+      {tab === 'sell' && <>
+        <section className="erp-card">
+          <div className="erp-step-heading"><span>01</span><div><h2>Datos de la venta</h2><p>Configura la fecha y hora; la nota es opcional.</p></div></div>
+          <div className="erp-form-grid two">
+            <label>Fecha y hora<input type="datetime-local" value={saleDateTime} onChange={event => setSaleDateTime(event.target.value)} required/></label>
+            <label>Nota (opcional)<textarea rows={2} value={saleNotes} onChange={event => setSaleNotes(event.target.value)} placeholder="Detalle interno de la venta"/></label>
+          </div>
+        </section>
+        <section className="erp-sales-layout">
         <div className="erp-sales-catalog">
           <div className="erp-card">
-            <div className="erp-step-heading"><span>01</span><div><h2>Elige productos</h2><p>Solo aparecen artículos publicados en la tienda.</p></div></div>
+            <div className="erp-step-heading"><span>02</span><div><h2>Elige productos</h2><p>Solo aparecen artículos publicados en la tienda.</p></div></div>
             <label className="erp-search"><span>Buscar en el catálogo</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Producto, SKU, color o talla"/></label>
             {loading ? <p className="erp-empty-cell">Cargando productos…</p> : <div className="erp-shop-grid">
               {filteredProducts.map(product => {
@@ -344,11 +352,7 @@ export default function AdminSalesERP() {
         </div>
         <aside className="erp-cart-panel">
           <div className="erp-card erp-cart-sticky">
-            <div className="erp-step-heading"><span>02</span><div><h2>Carrito de venta</h2><p>{cartUnits} unidades · {cart.length} variantes</p></div></div>
-            <div className="erp-form-grid">
-              <label>Fecha y hora<input type="datetime-local" value={saleDateTime} onChange={event => setSaleDateTime(event.target.value)} required/></label>
-              <label>Nota (opcional)<textarea rows={2} value={saleNotes} onChange={event => setSaleNotes(event.target.value)} placeholder="Detalle interno de la venta"/></label>
-            </div>
+            <div className="erp-step-heading"><span>03</span><div><h2>Carrito de venta</h2><p>{cartUnits} unidades · {cart.length} variantes</p></div></div>
             <div className="erp-cart-lines">
               {cart.map(line => <div className="erp-cart-line" key={line.variant.id}>
                 <div><strong>{line.product.name}</strong><small>{line.variant.sku} · {line.variant.color || ''} {line.variant.size || ''}</small></div>
@@ -363,7 +367,7 @@ export default function AdminSalesERP() {
             <p className="erp-footnote">La operación se guarda con sus SKU, precios y variantes. El stock se descuenta una sola vez al confirmar.</p>
           </div>
         </aside>
-      </section>}
+      </section></>}
 
       {tab === 'history' && <section className="erp-card">
         <div className="erp-step-heading"><span>03</span><div><h2>Ventas registradas</h2><p>Historial de operaciones y devoluciones.</p></div></div>
