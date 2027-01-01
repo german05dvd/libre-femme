@@ -604,11 +604,14 @@ export default function AdminEntriesERP() {
             <div className="erp-picker-head"><div><h3>Seleccionar del catálogo</h3><p>Busca el producto, marca todas sus variantes o elige solo las que recibirás.</p></div><button type="button" className="erp-icon-button" onClick={() => setPickerOpen(false)} aria-label="Cerrar">×</button></div>
             <label className="erp-search"><span>Producto</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar producto, color o SKU"/></label>
             <div className="erp-picker-products">
-              {products.filter(product => !query.trim() || [product.name, product.category ?? ''].some(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).map(product => (
-                <button type="button" key={product.id} className={selectedProductId === product.id ? 'erp-picker-product active' : 'erp-picker-product'} onClick={() => { setSelectedProductId(product.id); setPickerSelections({}); setPickerQuantities({}); }}>
-                  <strong>{product.name}</strong><small>{product.category || 'Sin categoría'}</small>
+              {products.filter(product => !query.trim() || [product.name, product.category ?? ''].some(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).map(product => {
+                const cover = images.find(image => image.product_id === product.id && !image.variant_id && !image.color_hex)
+                  ?? images.find(image => image.product_id === product.id)
+                return <button type="button" key={product.id} className={selectedProductId === product.id ? 'erp-picker-product active' : 'erp-picker-product'} onClick={() => { setSelectedProductId(product.id); setQuery(''); setPickerSelections({}); setPickerQuantities({}); }}>
+                  {cover && <img src={imageUrl(cover.storage_path)} alt="" loading="lazy"/>}
+                  <span><strong>{product.name}</strong><small>{product.category || 'Sin categoría'}</small></span>
                 </button>
-              ))}
+              })}
             </div>
             {selectedProductId && <>
               <div className="erp-picker-variant-head"><strong>Variantes disponibles</strong><button type="button" className="erp-text-button" onClick={selectAllForProduct}>Seleccionar todas</button></div>
