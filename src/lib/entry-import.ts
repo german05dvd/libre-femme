@@ -115,7 +115,14 @@ export async function parseXlsx(file: File): Promise<TabularData> {
     return cells.map(value => value ?? '')
   }).filter(row => row.some(value => value !== ''))
   if (rows.length < 2) throw new Error('La primera hoja no contiene filas de datos.')
-  return { headers: rows[0].map(v => v.trim().toLowerCase()), rows: rows.slice(1) }
+  const normalizeHeader = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const sheinHeaderIndex = rows.findIndex(row => {
+    const headers = row.map(normalizeHeader)
+    return headers.includes('id') && headers.includes('title') && headers.includes('quantity')
+      && headers.includes('currency') && headers.includes('skudata') && headers.includes('link')
+  })
+  const headerIndex = sheinHeaderIndex >= 0 ? sheinHeaderIndex : 0
+  return { headers: rows[headerIndex].map(v => v.trim()), rows: rows.slice(headerIndex + 1) }
 }
 
 export async function readZipFiles(file: File): Promise<ZipFile[]> {

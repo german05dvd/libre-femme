@@ -50,3 +50,6 @@ enable_confirmations = false
 
 [analytics]
 enabled = false
+
+[functions.shein-catalog-enrich]
+verify_jwt = true
