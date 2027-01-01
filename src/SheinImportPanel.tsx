@@ -38,9 +38,25 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       setFileName(file.name)
       const next: Record<string, string> = {}
       const { data: productLinks } = await supabase!.from('supplier_product_sources')
-        .select('external_product_id,product_id').eq('supplier', 'shein')
+        .select('external_product_id,product_id,normalized_title,suggested_category,ai_metadata').eq('supplier', 'shein')
       const { data: variantLinks } = await supabase!.from('supplier_variant_sources')
         .select('external_product_id,attribute_fingerprint,variant_id').eq('supplier', 'shein')
+      const previousSuggestions: Record<string, Suggestion> = {}
+      for (const source of productLinks ?? []) {
+        if (source.normalized_title) {
+          const metadata = source.ai_metadata ?? {}
+          previousSuggestions[source.external_product_id] = {
+            externalProductId: source.external_product_id,
+            suggestedName: source.normalized_title,
+            suggestedCategory: source.suggested_category ?? 'Otros',
+            description: metadata.description ?? '',
+            productType: metadata.productType ?? '',
+            attributes: metadata.attributes ?? {},
+            confidence: Number(metadata.confidence ?? 0),
+          }
+        }
+      }
+      setSuggestions(previousSuggestions)
       for (const row of parsed) {
         const exact = (variantLinks ?? []).find(link => link.external_product_id === row.externalProductId
           && link.attribute_fingerprint === fingerprint(row) && link.variant_id)
@@ -65,9 +81,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     if (!supabase || !groups.length) return
     setBusy('ai'); setAiError('')
     const all: Suggestion[] = []
+    const pendingGroups = groups.filter(group => !suggestions[group.externalProductId])
+    if (!pendingGroups.length) { setMessage('Todos los productos ya tienen una propuesta guardada en la memoria de LIBRE.'); return }
     try {
-      for (let offset = 0; offset < groups.length; offset += 25) {
-        const batch = groups.slice(offset, offset + 25)
+      for (let offset = 0; offset < pendingGroups.length; offset += 25) {
+        const batch = pendingGroups.slice(offset, offset + 25)
         const { data, error: invokeError } = await supabase.functions.invoke('shein-catalog-enrich', {
           body: { products: batch.map(group => ({ externalProductId: group.externalProductId, originalTitle: group.originalTitle, sourceUrl: group.sourceUrl })) },
         })
@@ -87,37 +105,42 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   async function saveMappingsAndImport() {
     if (!supabase) return
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD')
-    if (!selected.length) { setError('Asocia al menos una línea con una variante de LIBRE.'); return }
     setBusy('save'); setError('')
     try {
-      for (const row of selected) {
-        const variantId = mapping[row.rowNumber]
-        const variant = variants.find(item => item.id === variantId)
-        if (!variant) continue
-        const suggestion = suggestions[row.externalProductId]
+      for (const group of groups) {
+        const groupRows = group.rows
+        const selectedGroupRows = groupRows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD')
+        const mappedProducts = [...new Set(selectedGroupRows.map(row => variants.find(item => item.id === mapping[row.rowNumber])?.product_id).filter(Boolean))]
+        if (mappedProducts.length > 1) throw new Error('El producto SHEIN ' + group.externalProductId + ' está vinculado a más de un producto LIBRE. Corrige sus asociaciones.')
+        const productId = mappedProducts[0] ?? null
+        const suggestion = suggestions[group.externalProductId]
         const { error: productError } = await supabase.rpc('link_shein_source_product', {
           p_external_product_id: row.externalProductId,
-          p_original_title: row.originalTitle,
-          p_source_url: row.sourceUrl,
-          p_product_id: variant.product_id,
+          p_original_title: group.originalTitle,
+          p_source_url: group.sourceUrl,
+          p_product_id: productId,
           p_normalized_title: suggestion?.suggestedName ?? null,
           p_suggested_category: suggestion?.suggestedCategory ?? null,
           p_ai_metadata: suggestion ? { description: suggestion.description, productType: suggestion.productType, attributes: suggestion.attributes, confidence: suggestion.confidence } : {},
         })
         if (productError) throw productError
-        const { error: variantError } = await supabase.rpc('link_shein_source_variant', {
-          p_external_product_id: row.externalProductId,
-          p_attribute_fingerprint: fingerprint(row),
-          p_variant_id: variantId,
-          p_external_sku: row.sourceSku,
-          p_raw_sku_data: row.skuDataRaw,
-          p_raw_size: row.sizeRaw,
-          p_normalized_size: row.sizeNormalized,
-        })
-        if (variantError) throw variantError
+        for (const row of groupRows) {
+          const { error: variantError } = await supabase.rpc('link_shein_source_variant', {
+            p_external_product_id: row.externalProductId,
+            p_attribute_fingerprint: fingerprint(row),
+            p_variant_id: mapping[row.rowNumber] && row.currency === 'USD' ? mapping[row.rowNumber] : null,
+            p_external_sku: row.sourceSku,
+            p_raw_sku_data: row.skuDataRaw,
+            p_raw_size: row.sizeRaw,
+            p_normalized_size: row.sizeNormalized,
+          })
+          if (variantError) throw variantError
+        }
       }
-      onImport(selected.map(row => ({ row, variantId: mapping[row.rowNumber] })))
-      setMessage(selected.length + ' línea(s) añadidas a la entrada. Los vínculos SHEIN quedaron guardados para próximas importaciones.')
+      if (selected.length) onImport(selected.map(row => ({ row, variantId: mapping[row.rowNumber] })))
+      setMessage(selected.length
+        ? selected.length + ' línea(s) añadidas a la entrada. Los vínculos SHEIN quedaron guardados para próximas importaciones.'
+        : 'Memoria SHEIN guardada. Crea los productos y variantes nuevos con el flujo habitual y vuelve a importar para vincularlos.')
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los vínculos SHEIN.')
@@ -163,7 +186,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           })}</tbody>
         </table>
       </div>
-      <div className="erp-picker-footer"><span>{matched.filter(row => row.currency === 'USD').length} de {rows.length} líneas USD vinculadas. Las no USD no se añadirán.</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={!matched.some(row => row.currency === 'USD') || busy === 'save'}>{busy === 'save' ? 'Guardando vínculos…' : 'Guardar vínculos y añadir a entrada'}</button></div>
+      <div className="erp-picker-footer"><span>{matched.filter(row => row.currency === 'USD').length} de {rows.length} líneas USD vinculadas. Las no USD no se añadirán.</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy === 'save'}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar memoria y añadir a entrada' : 'Guardar memoria SHEIN'}</button></div>
     </>}
   </section>
 }
