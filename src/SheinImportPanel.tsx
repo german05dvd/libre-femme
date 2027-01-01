@@ -145,6 +145,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     } catch (cause) {
       setAiError(cause instanceof Error ? cause.message : 'Error desconocido al procesar con Gemini.')
       setMessage('')
+    } finally {
+      setBusy('')
     }
   }
 
