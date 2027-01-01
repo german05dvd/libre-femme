@@ -29,6 +29,7 @@ type Product = {
   slug: string
   category: string | null
   description: string | null
+  status: string
   product_variants: Variant[]
   images: Image[]
 }
@@ -101,7 +102,7 @@ export default function AdminSalesERP() {
     setLoading(true)
     setError('')
     const [productResult, variantResult, stockResult, imageResult, orderResult, movementResult] = await Promise.all([
-      supabase.from('products').select('id,name,slug,category,description').eq('status', 'published').order('name'),
+      supabase.from('products').select('id,name,slug,category,description,status').order('name'),
       supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,is_active').eq('is_active', true).order('sku'),
       supabase.from('inventory_stock').select('variant_id,quantity_on_hand,average_cost_usd'),
       supabase.from('product_images').select('id,product_id,variant_id,color_hex,storage_path,position').order('position'),
@@ -146,16 +147,15 @@ export default function AdminSalesERP() {
   const inventoryValue = stock.reduce((sum, row) => sum + Number(row.quantity_on_hand) * Number(row.average_cost_usd), 0)
   const filteredProducts = useMemo(() => {
     const normalized = search.trim().toLocaleLowerCase()
-    return products.filter(product => !normalized || [
+    return products.filter(product => product.status === 'published' && (!normalized || [
       product.name, product.category ?? '',
       ...product.product_variants.map(variant => variant.sku),
       ...product.product_variants.map(variant => variant.color ?? ''),
       ...product.product_variants.map(variant => variant.size ?? ''),
-    ].some(value => value.toLocaleLowerCase().includes(normalized)))
+    ].some(value => value.toLocaleLowerCase().includes(normalized))))
   }, [products, search])
   const cartUnits = cart.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
   const cartTotal = cart.reduce((sum, line) => sum + (Number(line.quantity) || 0) * Number(line.variant.sale_price), 0)
-  const pendingCount = sales.filter(sale => sale.status === 'pending' || sale.status === 'draft').length
 
   function addToCart(product: Product, variant: Variant) {
     const available = stockByVariant.get(variant.id) ?? 0
@@ -303,7 +303,7 @@ export default function AdminSalesERP() {
     <div className="erp-module">
       <header className="erp-module-heading">
         <div><span className="erp-eyebrow">VENTA INTERNA · PUNTO DE VENTA</span><h1>Nueva venta</h1><p>Selecciona los artículos como en una tienda. Al registrar, el sistema guarda la operación y descuenta stock en un único proceso.</p></div>
-        <div className="erp-heading-actions"><span className="erp-pill neutral">{pendingCount} pendiente(s) antiguos</span><button className="erp-button secondary" onClick={() => void load()} disabled={loading}>Actualizar</button></div>
+        <div className="erp-heading-actions"><button className="erp-button secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Actualizando…' : 'Actualizar'}</button></div>
       </header>
       <AdminFeedback error={error} notice={notice} />
       <div className="erp-tabs">
