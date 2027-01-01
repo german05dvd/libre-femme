@@ -103,7 +103,6 @@ begin
      and new.variant_id = old.variant_id
      and new.quantity = old.quantity
      and new.unit_cost = old.unit_cost
-     and new.line_total is not distinct from old.line_total
      and new.created_at = old.created_at
      and new.unit_sale_price_usd is not distinct from old.unit_sale_price_usd
      and new.weight_lb_snapshot is not distinct from old.weight_lb_snapshot
