@@ -9,7 +9,8 @@
 5. Los precios en USD importados se multiplican por 1.08 y se redondean a centavos. Los costes introducidos manualmente en la recepción no se transforman. Las monedas distintas de USD quedan bloqueadas para importación.
 6. Se consultan las tablas de identidad de proveedor para recuperar asociaciones SHEIN ↔ LIBRE anteriores.
 7. Se pueden corregir cantidades y seleccionar manualmente la variante LIBRE correspondiente.
-8. Al guardar, se persiste la identidad del producto y la variante en Supabase. La línea se añade al borrador de recepción, sin tocar existencias hasta registrar la entrada.
+8. Los productos sin correspondencia pueden convertirse en borradores LIBRE: se generan variantes con SKU propio, precio de venta 0, peso pendiente y estado draft. Si el Excel no identifica un atributo como color/talla, se marca como «Pendiente SHEIN» en lugar de inventarlo.
+9. Al guardar, se persiste la identidad del producto y la variante en Supabase. Las líneas USD se añaden al borrador de recepción, sin tocar existencias hasta registrar la entrada.
 
 ## Configuración Gemini
 
@@ -29,6 +30,6 @@ El acceso gratuito a Gemini depende del modelo, región, disponibilidad y límit
 - `supplier_variant_sources` conserva SKU original, talla, datos de atributos y una huella de variante. La huella prioriza los IDs de atributos de SHEIN; cuando no existen, combina SKU y talla.
 - Las tablas tienen RLS y políticas de administración. Los RPC de asociación verifican `public.is_admin()`.
 - Los títulos SHEIN se tratan como datos no confiables en el prompt de Gemini.
-- La IA solo sugiere nombre, categoría y atributos explícitos. No crea productos, no modifica precios de venta y no registra inventario automáticamente.
+- La IA solo sugiere nombre, categoría y atributos explícitos. La interfaz permite revisar/editar los nombres y categorías antes de crear productos draft; no publica productos ni registra inventario automáticamente.
 - Cantidad, peso, precio de venta y fotografías deben revisarse en el flujo de recepción.
-- Las filas que no estén vinculadas a una variante existente se mantienen fuera de la recepción. Crea primero el producto/variante mediante el flujo actual y vuelve a asociar el artículo.
+- Los borradores nuevos se crean sin precio de venta ni peso real (precio 0, peso NULL), quedan ocultos y no se pueden recibir hasta completar peso, precio de venta y fotos por SKU. Las asociaciones SHEIN quedan guardadas para siguientes carritos.
