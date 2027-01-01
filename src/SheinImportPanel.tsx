@@ -78,8 +78,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const productId = (productLinks ?? []).find(link => link.external_product_id === row.externalProductId)?.product_id
         if (productId) {
           const candidates = variants.filter(variant => variant.product_id === productId)
-          const bySize = candidates.find(variant => (variant.size ?? '').toLowerCase() === (row.sizeNormalized ?? '').toLowerCase())
-          if (bySize) next[row.rowNumber] = bySize.id
+          const bySize = candidates.filter(variant => (variant.size ?? '').toLowerCase() === (row.sizeNormalized ?? '').toLowerCase())
+          if (bySize.length === 1) next[row.rowNumber] = bySize[0].id
           else if (candidates.length === 1) next[row.rowNumber] = candidates[0].id
         }
       }
@@ -142,7 +142,12 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const suggested = suggestions[group.externalProductId]
         let name = (draftNames[group.externalProductId] || suggested?.suggestedName || fallbackName(group.originalTitle)).trim()
         if (!name) name = 'Producto SHEIN ' + group.externalProductId
-        if (usedNames.has(name.toLocaleLowerCase())) name = name + ' ' + group.externalProductId.slice(-4)
+        const baseName = name
+        let nameSuffix = 0
+        while (usedNames.has(name.toLocaleLowerCase())) {
+          nameSuffix += 1
+          name = baseName + ' ' + group.externalProductId.slice(-4) + (nameSuffix > 1 ? '-' + nameSuffix : '')
+        }
         usedNames.add(name.toLocaleLowerCase())
         const uniqueRows = [...new Map(group.rows.map(row => [fingerprint(row), row])).values()]
         const sizeCounts = new Map<string, number>()
