@@ -128,8 +128,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     setMessage('Gemini está normalizando automáticamente los nombres y categorías…')
     const all: Suggestion[] = []
     try {
-      for (let offset = 0; offset < pendingGroups.length; offset += 10) {
-        const batch = pendingGroups.slice(offset, offset + 10)
+      for (let offset = 0; offset < pendingGroups.length; offset += 3) {
+        const batch = pendingGroups.slice(offset, offset + 3)
         const { data, error: invokeError } = await supabase.functions.invoke('shein-catalog-enrich', {
           body: { products: batch.map(group => ({ externalProductId: group.externalProductId, originalTitle: group.originalTitle, sourceUrl: group.sourceUrl })) },
         })
@@ -149,6 +149,20 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const received = Array.isArray(data?.products) ? data.products as Suggestion[] : []
         if (received.length !== batch.length) throw new Error('Gemini respondió con ' + received.length + ' de ' + batch.length + ' productos. Revisa la configuración de la función y vuelve a intentarlo.')
         all.push(...received)
+        const batchIndexed: Record<string, Suggestion> = {}
+        received.forEach(item => { batchIndexed[item.externalProductId] = item })
+        setSuggestions(current => ({ ...current, ...batchIndexed }))
+        setDraftNames(current => {
+          const next = { ...current }
+          received.forEach(item => { next[item.externalProductId] = item.suggestedName })
+          return next
+        })
+        setDraftCategories(current => {
+          const next = { ...current }
+          received.forEach(item => { next[item.externalProductId] = item.suggestedCategory })
+          return next
+        })
+        setMessage('Gemini procesó ' + Math.min(offset + batch.length, pendingGroups.length) + ' de ' + pendingGroups.length + ' productos…')
       }
       const indexed: Record<string, Suggestion> = {}
       all.forEach(item => { indexed[item.externalProductId] = item })
