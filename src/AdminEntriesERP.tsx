@@ -622,7 +622,7 @@ export default function AdminEntriesERP() {
         <section className="erp-card">
           <div className="erp-step-heading"><span>02</span><div><h2>Artículos recibidos</h2><p>Elige desde el catálogo o crea aquí el producto y sus variantes. La cantidad es la que entra ahora, no el stock anterior.</p></div></div>
           <div className="erp-action-toolbar">
-            <button type="button" className="erp-button primary" onClick={() => { setSheinOpen(value => !value); setPickerOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>⇧ Importar Excel SHEIN</button>
+            <button type="button" className="erp-button primary" onClick={() => { setSheinOpen(value => !value); setPickerOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Importar Excel</button>
             <button type="button" className="erp-button secondary" onClick={() => { setPickerOpen(value => !value); setSheinOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>＋ Cargar del catálogo</button>
             <button type="button" className="erp-button secondary" onClick={() => { setCreateOpen(value => !value); setPickerOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Crear producto</button>
             <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareDuplicate(line) }}>Duplicar variante</button>
