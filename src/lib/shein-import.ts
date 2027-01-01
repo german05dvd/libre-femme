@@ -32,7 +32,7 @@ const sizeMap: Record<string, string> = {
 function extractSkuData(raw: string) {
   let sourceSku: string | null = null
   let sizeRaw: string | null = null
-  let attributes: Array<{ attr_id: string; attr_value_id: string }> = []
+  const attributes: Array<{ attr_id: string; attr_value_id: string }> = []
   const jsonStart = raw.indexOf('[')
   const jsonEnd = raw.lastIndexOf(']')
   if (jsonStart >= 0 && jsonEnd > jsonStart) {
