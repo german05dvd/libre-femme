@@ -244,6 +244,20 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         <button type="button" className="erp-button secondary" onClick={() => void enrich()} disabled={busy === 'ai'}>{busy === 'ai' ? 'Gemini está analizando…' : '✦ Sugerir nombres y categorías con Gemini'}</button>
       </div>
       {aiError && <p className="erp-validation-note">{aiError}</p>}
+      <section className="shein-draft-section">
+        <div className="erp-picker-variant-head"><strong>Preparar productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} sin vincular</span></div>
+        <p>Los borradores se crean ocultos, con precio de venta $0 y peso pendiente. No se publican ni se registra inventario hasta que completes la revisión.</p>
+        <div className="shein-draft-grid">{groups.map(group => {
+          const linked = Boolean(sourceProductIds[group.externalProductId])
+          const suggestion = suggestions[group.externalProductId]
+          return <article key={group.externalProductId}>
+            <div><strong>{draftNames[group.externalProductId] || suggestion?.suggestedName || 'Nuevo producto'}</strong><small>SHEIN {group.externalProductId} · {group.rows.length} variante(s) {linked ? '· Ya vinculado' : '· Nuevo'}</small></div>
+            <label>Nombre comercial<input value={draftNames[group.externalProductId] ?? ''} onChange={event => setDraftNames(current => ({ ...current, [group.externalProductId]: event.target.value }))} disabled={linked}/></label>
+            <label>Categoría<input value={draftCategories[group.externalProductId] ?? 'Otros'} onChange={event => setDraftCategories(current => ({ ...current, [group.externalProductId]: event.target.value }))} disabled={linked}/></label>
+          </article>
+        })}</div>
+        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy === 'create-drafts' || !groups.some(group => !sourceProductIds[group.externalProductId])}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear borradores y añadir variantes a la entrada'}</button>
+      </section>
       <div className="erp-table-wrap">
         <table className="erp-data-table shein-import-table">
           <thead><tr><th>Producto SHEIN / ID</th><th>Variante origen</th><th>Cantidad</th><th>Precio ×1.08</th><th>Vincular con LIBRE</th></tr></thead>
