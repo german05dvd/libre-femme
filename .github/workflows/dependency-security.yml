@@ -33,7 +33,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Apply non-breaking security fixes
+      - name: Apply compatible fixes to transitive dependencies
         run: npm audit fix --no-fund
       - name: Require a clean dependency audit
         run: npm audit --audit-level=moderate
