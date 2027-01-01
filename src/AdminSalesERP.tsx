@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import AdminNavigation from './AdminNavigation'
 import AdminFeedback from './AdminFeedback'
 import { useAdminAccess } from './AdminERPAccess'
@@ -194,8 +194,8 @@ export default function AdminSalesERP() {
   async function registerSale() {
     if (!supabase || !cart.length) return
     const items = cart.map(line => ({ variant_id: line.variant.id, quantity: Number(line.quantity) }))
-    if (items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1
-      || item.quantity > (stockByVariant.get(items.find(candidate => candidate.variant_id === item.variant_id)?.variant_id ?? '') ?? 0))) {
+    if (cart.some(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
+      || Number(line.quantity) > (stockByVariant.get(line.variant.id) ?? 0))) {
       setError('Revisa las cantidades del carrito frente a las existencias disponibles.')
       return
     }
@@ -256,7 +256,7 @@ export default function AdminSalesERP() {
     await load()
   }
 
-  async function adjustInventory(event: React.FormEvent<HTMLFormElement>) {
+  async function adjustInventory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return
     const quantity = Number(adjustQuantity)
