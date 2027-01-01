@@ -31,7 +31,7 @@ export function useAdminAccess() {
   const [session, setSession] = useState<Session | null>(null)
   const [sessionLoading, setSessionLoading] = useState(isSupabaseConfigured)
   const [authorized, setAuthorized] = useState(false)
-  const [authorizationLoading, setAuthorizationLoading] = useState(false)
+  const [authorizationLoading, setAuthorizationLoading] = useState(true)
 
   useEffect(() => {
     if (!supabase) return
