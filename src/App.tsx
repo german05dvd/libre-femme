@@ -119,11 +119,22 @@ function App() {
   const editorialPage = seoContent.pages.find((page) => page.slug === guidePath) ?? null
   const [activeCategory, setActiveCategory] = useState('Todo')
   const [searchTerm, setSearchTerm] = useState('')
-  const [cart, setCart] = useState<Record<string, number>>({})
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    try {
+      const stored = window.localStorage.getItem('libre-femme-cart-v1')
+      const parsed: unknown = stored ? JSON.parse(stored) : {}
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+      return Object.fromEntries(Object.entries(parsed as Record<string, unknown>)
+        .filter(([key, quantity]) => key.includes('::') && Number.isInteger(quantity) && Number(quantity) > 0)
+        .map(([key, quantity]) => [key, Number(quantity)]))
+    } catch {
+      return {}
+    }
+  })
   const [cartOpen, setCartOpen] = useState(false)
   const [navbarVisible, setNavbarVisible] = useState(false)
-  const [navbarSection, setNavbarSection] = useState<'posthero' | 'collection' | 'details'>('posthero')
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
+  const [navbarSection, setNavbarSection] = useState<'posthero' | 'collection' | 'hidden'>('hidden')
+  const [heroPostHero, setHeroPostHero] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
   const [selectedProductImages, setSelectedProductImages] = useState<Record<string, number>>({})
@@ -152,7 +163,9 @@ function App() {
     let lastTouchY: number | null = null
 
     const paint = (progress: number) => {
-      if (progress >= 0.78) setNavbarVisible(true)
+      const postHeroIsActive = progress >= 0.78
+      setHeroPostHero(postHeroIsActive)
+      if (postHeroIsActive) setNavbarVisible(true)
       track.style.transform = `translate3d(${-progress * 50}%, 0, 0)`
       if (mainImage && postImage) {
         const blend = Math.min(1, Math.max(0, (progress - 0.08) / 0.84))
@@ -307,19 +320,27 @@ function App() {
 
   useEffect(() => {
     const collection = document.getElementById('coleccion')
-    const details = document.getElementById('inspiracion')
     const syncNavbar = () => {
-      const collectionSearch = document.querySelector<HTMLElement>('.collection-toolbar .product-search')
-      const searchHasLeftViewport = collectionSearch ? collectionSearch.getBoundingClientRect().bottom <= 8 : false
-      const collectionStarted = collection ? collection.getBoundingClientRect().top <= 0 : false
-      const detailsStarted = details ? details.getBoundingClientRect().top <= 150 : false
-      if (detailsStarted) setNavbarSection('details')
-      else if (collectionStarted) setNavbarSection('collection')
-      else setNavbarSection('posthero')
-      // In the collection, the floating navbar takes over only after the
-      // original search field has completely scrolled out of view.
-      setNavbarVisible(detailsStarted || (!collectionStarted && window.scrollY > window.innerHeight * 0.45) || (collectionStarted && searchHasLeftViewport))
+      const collectionRect = collection?.getBoundingClientRect()
+      if (!collectionRect) {
+        setNavbarSection('hidden')
+        setNavbarVisible(false)
+        return
+      }
+
+      const collectionIsActive = collectionRect.top <= 90 && collectionRect.bottom > 90
+      if (collectionIsActive) {
+        setNavbarSection('collection')
+        setNavbarVisible(true)
+      } else if (heroPostHero && collectionRect.top > 90) {
+        setNavbarSection('posthero')
+        setNavbarVisible(true)
+      } else {
+        setNavbarSection('hidden')
+        setNavbarVisible(false)
+      }
     }
+
     syncNavbar()
     window.addEventListener('scroll', syncNavbar, { passive: true })
     window.addEventListener('resize', syncNavbar)
@@ -327,7 +348,7 @@ function App() {
       window.removeEventListener('scroll', syncNavbar)
       window.removeEventListener('resize', syncNavbar)
     }
-  }, [])
+  }, [heroPostHero])
 
   useEffect(() => {
     let cancelled = false
@@ -454,6 +475,37 @@ function App() {
     void loadCatalog()
     return () => { cancelled = true }
   }, [categoryPath, productPath])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('libre-femme-cart-v1', JSON.stringify(cart))
+    } catch {
+      // The bag remains usable for this session if browser storage is unavailable.
+    }
+  }, [cart])
+
+  useEffect(() => {
+    if (loading || catalogError) return
+    setCart((current) => {
+      const next: Record<string, number> = {}
+      let changed = false
+      for (const [key, quantity] of Object.entries(current)) {
+        const [productId, variantId] = key.split('::')
+        const variant = products.find((product) => product.id === productId)?.variants.find((item) => item.id === variantId)
+        const safeQuantity = Math.min(quantity, variant?.stock_quantity ?? 0)
+        if (safeQuantity > 0) next[key] = safeQuantity
+        if (safeQuantity !== quantity) changed = true
+      }
+      return changed ? next : current
+    })
+  }, [products, loading, catalogError])
+
+  useEffect(() => {
+    if (!cartOpen && !selectedProduct) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [cartOpen, selectedProduct])
 
   useEffect(() => {
     if (!cartOpen) return
@@ -633,20 +685,18 @@ function App() {
     <div className="storefront">
       <div className="sr-only" role="status" aria-live="polite">{cartNotice}</div>
       {cartNotice && <div className="cart-toast" role="status"><span aria-hidden="true">✓</span>{cartNotice}<button type="button" onClick={() => setCartOpen(true)}>Ver bolsa</button></div>}
-      <header className={`site-header persistent-navbar ${navbarVisible ? 'is-visible' : ''} nav-${navbarSection}`}>
+      <header className={`site-header persistent-navbar nav-${navbarSection} ${navbarVisible ? 'is-visible' : ''}`} aria-label="Navegación de la tienda">
         {navbarSection === 'posthero' ? <nav className="persistent-nav-links" aria-label="Navegación principal">
-          <a href="#coleccion">Colección</a><a href="#inspiracion">Detalles</a>
-        </nav> : <label className="product-search nav-product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>}
+          <a href="#coleccion">Colección</a><a href="#talleres">Talleres</a>
+        </nav> : navbarSection === 'collection' ? <button className="nav-icon-button nav-search-trigger" type="button" aria-label="Buscar productos" onClick={() => {
+          const searchField = document.querySelector<HTMLElement>('.collection-toolbar .product-search')
+          searchField?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          window.setTimeout(() => searchInputRef.current?.focus(), 450)
+        }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
+        </button> : null}
         <div className="persistent-nav-actions">
-          {navbarSection === 'posthero' ? <button className="nav-icon-button" type="button" aria-label="Buscar productos" onClick={() => { document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchInputRef.current?.focus(), 500) }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
-          </button> : <div className="category-menu-wrap">
-            <button className="nav-icon-button category-menu-trigger" type="button" aria-label="Mostrar categorías" aria-expanded={categoryMenuOpen} onClick={() => setCategoryMenuOpen((open) => !open)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            </button>
-            {categoryMenuOpen && <div className="category-menu" role="menu">{availableCategories.map((category) => <button key={category} type="button" role="menuitem" className={activeCategory === category ? 'active' : ''} onClick={() => { setActiveCategory(category); setCategoryMenuOpen(false); if (categoryPath) window.location.assign('/'); else document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }) }}>{category}</button>)}</div>}
-          </div>}
-          <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} artículos`}>
+          <button className="nav-icon-button nav-cart-trigger" type="button" onClick={() => setCartOpen(true)} aria-label={`Abrir bolsa, ${cartCount} ${cartCount === 1 ? 'artículo' : 'artículos'}`}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11h-15l1-11Z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/></svg><span className="cart-count">{cartCount}</span>
           </button>
         </div>
@@ -675,7 +725,7 @@ function App() {
         <section className="collection-section section-wrap" id="coleccion">
           <div className="section-heading"><div><p className="eyebrow">{categoryLanding ? 'COLECCIÓN POR CATEGORÍA' : 'SELECCIÓN LIBRE'}</p><h2>{categoryLanding ? <>{categoryLanding} <em>para ti.</em></> : <>Nuestros productos.</>}</h2></div><p className="section-intro">{categoryLanding ? `Descubre nuestra selección de ${categoryLanding.toLocaleLowerCase('es')} en LIBRE femme. Moda femenina en Cuba, elegida para expresar tu estilo a tu manera.` : 'Prendas versátiles, detalles cuidados y espacio para que tu personalidad sea la protagonista.'}</p></div>
           <div className="collection-toolbar">
-            <label className="product-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
+            <label className="product-search" id="collection-search"><span className="sr-only">Buscar prendas</span><span className="search-icon" aria-hidden="true">⌕</span><input ref={searchInputRef} type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar una prenda…" /></label>
             <div className="category-filters" role="group" aria-label="Filtrar por categoría">
               {availableCategories.map((category) => category === 'Todo' ? <button key={category} type="button" className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} onClick={() => { if (categoryPath) window.location.assign('/'); else setActiveCategory(category) }} aria-pressed={activeCategory === category}>{category}</button> : <a key={category} href={'/categoria/' + slugifyCategory(category) + '/'} className={activeCategory === category ? 'filter-chip active' : 'filter-chip'} aria-current={activeCategory === category ? 'page' : undefined}>{category}</a>)}
             </div>
@@ -721,10 +771,40 @@ function App() {
           <details><summary>¿Puedo elegir talla o color?</summary><p>Cuando una prenda tiene variantes publicadas, puedes seleccionar las opciones disponibles en su ficha. Los detalles se confirman por WhatsApp.</p></details>
         </section>}
 
-        <section className="seo-guides-section" id="inspiracion" aria-labelledby="seo-guides-title">
-          <div className="seo-guides-heading"><p className="eyebrow">INSPIRACIÓN LIBRE</p><h2 id="seo-guides-title">Ideas para vestir <em>a tu manera.</em></h2><p>Consejos sencillos para combinar prendas, explorar estilos y elegir lo que habla de ti.</p></div>
-          <div className="seo-guides-grid">{seoContent.pages.filter((page) => page.kind === 'article').map((page) => <article className="seo-guide-card" key={page.slug}><p className="eyebrow">GUÍA DE ESTILO</p><h3><a href={'/' + page.path + '/'}>{page.h1}</a></h3><p>{page.description}</p><a className="seo-guide-link" href={'/' + page.path + '/'}>Leer guía ↗</a></article>)}</div>
-          <a className="seo-how-to-buy" href="/guia/como-comprar-en-libre-femme/">Cómo comprar en LIBRE femme ↗</a>
+        <section className="workshops-section" id="talleres" aria-labelledby="workshops-title">
+          <div className="workshops-shell">
+            <div className="workshops-heading">
+              <div>
+                <p className="eyebrow">LIBRE FEMME · EXPERIENCIAS</p>
+                <h2 id="workshops-title">El estilo también se <em>aprende y se comparte.</em></h2>
+              </div>
+              <p>Estamos preparando un espacio para explorar la moda desde la creatividad, la confianza y tu manera única de expresarte.</p>
+            </div>
+            <article className="workshop-feature">
+              <div className="workshop-poster" aria-label="Identidad visual de los próximos talleres LIBRE femme">
+                <span className="workshop-poster-index">LIBRE FEMME / 2027</span>
+                <div className="workshop-poster-mark">LIBRE <em>femme</em></div>
+                <span className="workshop-poster-caption">ESTILO · CREATIVIDAD · AUTENTICIDAD</span>
+                <span className="workshop-poster-number">01 — 03</span>
+              </div>
+              <div className="workshop-feature-copy">
+                <span className="workshop-status"><i aria-hidden="true" /> TALLERES EN CONSTRUCCIÓN</span>
+                <p className="workshop-edition">PRIMERAS EXPERIENCIAS · 2027</p>
+                <h3>Tu estilo, desde tu propia mirada.</h3>
+                <p className="workshop-description">Los primeros encuentros de LIBRE estarán dedicados a descubrir combinaciones, jugar con accesorios y construir un armario que hable de ti. Estamos dando forma al contenido para que cada taller sea cercano, práctico y especial.</p>
+                <div className="workshop-topics" aria-label="Temas que estamos preparando">
+                  <span><b>01</b> Combinar con intención</span>
+                  <span><b>02</b> Accesorios y personalidad</span>
+                  <span><b>03</b> Un armario más versátil</span>
+                </div>
+                <div className="workshop-feature-footer">
+                  <span>HABILITACIÓN PRÓXIMAMENTE ESTE 2027</span>
+                  <span>LIBRE FEMME / TALLERES</span>
+                </div>
+              </div>
+            </article>
+            <p className="workshops-footnote">La programación, los detalles y las inscripciones se habilitarán próximamente este 2027.</p>
+          </div>
         </section>
 
 
@@ -781,11 +861,28 @@ function App() {
           </section>
         </div>
       })()}
-      {cartOpen && <div className="drawer-backdrop" role="presentation" onClick={() => setCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" onClick={(event) => event.stopPropagation()}>
+      {cartOpen && <div className="drawer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false) }}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" onClick={(event) => event.stopPropagation()}>
         <div className="drawer-heading"><div><p className="eyebrow">TU SELECCIÓN</p><h2 id="cart-title">Tu bolsa <span>({cartCount})</span></h2></div><button className="close-drawer" type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar bolsa">×</button></div>
         {cartItems.length === 0 ? <div className="empty-cart"><span>✳</span><h3>Tu bolsa está esperando.</h3><p>Explora la colección y añade las piezas que más conecten contigo.</p><button className="button button-dark" type="button" onClick={() => { setCartOpen(false); document.getElementById('coleccion')?.scrollIntoView({ behavior: 'smooth' }) }}>Ver colección</button></div> : <>
-          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => <div className="cart-line" key={key}><div className="cart-thumb product-art-cream"><div className="garment-shape" aria-hidden="true"><span /></div></div><div className="cart-line-info"><h3>{product.name}</h3><span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span><div className="quantity-control"><button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button><span>{quantity}</span><button type="button" aria-label={`Añadir una unidad de ${product.name}`} onClick={() => changeQuantity(key, 1)}>+</button></div></div><strong>{formatPrice(variant.sale_price * quantity)}</strong></div>)}</div>
-          <div className="cart-summary"><div><span>Subtotal estimado</span><strong>{formatPrice(cartTotal)} USD</strong></div><p>La disponibilidad, entrega y total final se confirman por WhatsApp. Este envío no reserva existencias.</p><a className="button button-dark checkout-button" href={whatsappUrl} target="_blank" rel="noreferrer">Solicitar pedido por WhatsApp <span aria-hidden="true">↗</span></a></div>
+          <div className="cart-lines">{cartItems.map(({ key, product, variant, quantity }) => {
+            const cartImage = getProductGallery(product, variant)[0]
+            return <div className="cart-line" key={key}>
+              <div className="cart-thumb product-art-cream">
+                {cartImage ? <img src={cartImage.url} alt="" loading="lazy" /> : <div className="garment-shape" aria-hidden="true"><span /></div>}
+              </div>
+              <div className="cart-line-info">
+                <h3>{product.name}</h3>
+                <span>{formatPrice(variant.sale_price)}{variant.size ? ' · Talla ' + variant.size : ''}{variant.color ? ' · ' + (colorNames[variant.color.toLowerCase()] ?? variant.color) : ''}</span>
+                <div className="quantity-control">
+                  <button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(key, -1)}>−</button>
+                  <span aria-live="polite">{quantity}</span>
+                  <button type="button" aria-label={`Añadir una unidad de ${product.name}`} disabled={quantity >= variant.stock_quantity} onClick={() => changeQuantity(key, 1)}>+</button>
+                </div>
+              </div>
+              <strong>{formatPrice(variant.sale_price * quantity)}</strong>
+            </div>
+          })}</div>
+          <div className="cart-summary"><div><span>Subtotal estimado</span><strong>{formatPrice(cartTotal)} USD</strong></div><p>La disponibilidad, entrega y total final se confirman por WhatsApp. Este envío no reserva existencias.</p><a className="button button-dark checkout-button" href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => setCartOpen(false)}>Solicitar pedido por WhatsApp <span aria-hidden="true">↗</span></a></div>
         </>}
       </aside></div>}
     </div>
