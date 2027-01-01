@@ -220,16 +220,14 @@ export default function AdminEntriesERP() {
   const imageStatus = (line: EntryLine) => {
     const exact = images.find(image => image.variant_id === line.variantId)
     if (exact) return { label: 'SKU listo', ok: true }
-    const colorImage = line.colorHex ? images.find(image => image.product_id === line.productId && image.color_hex?.toLowerCase() === line.colorHex?.toLowerCase()) : undefined
-    if (colorImage) return { label: 'Color listo', ok: true }
-    const general = images.find(image => image.product_id === line.productId && !image.variant_id && !image.color_hex)
-    return general ? { label: 'Foto general', ok: true } : { label: 'Falta foto', ok: false }
+    return { label: 'Falta foto', ok: false }
   }
   const lineErrors = lines.filter(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
     || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) < 0
     || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
-  const canRegister = lines.length > 0 && lineErrors.length === 0 && Boolean(purchaseDate)
+  const missingPhotos = lines.filter(line => !imageStatus(line).ok).length
+  const canRegister = lines.length > 0 && lineErrors.length === 0 && missingPhotos === 0 && Boolean(purchaseDate)
 
   function addPickerLines() {
     const selectedIds = Object.keys(pickerSelections).filter(id => pickerSelections[id] === 'on')
@@ -299,7 +297,7 @@ export default function AdminEntriesERP() {
     const price = Number(duplicatePrice)
     const quantity = Number(duplicateQuantity)
     if (!base || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(price) || price < 0
-      || !Number.isInteger(quantity) || quantity < 1 || duplicateCostInvalid()) {
+      || !Number.isInteger(quantity) || quantity < 1) {
       setError('Comprueba precio, peso en libras y cantidad de la nueva variante.')
       return
     }
@@ -331,10 +329,6 @@ export default function AdminEntriesERP() {
     setSelectedLineId(variant.id)
     setDuplicateOpen(false)
     setNotice('Variante duplicada en el mismo producto con nuevo SKU ' + variant.sku + '.')
-  }
-
-  function duplicateCostInvalid() {
-    return false
   }
 
   async function saveEdit(event: FormEvent) {
@@ -382,8 +376,7 @@ export default function AdminEntriesERP() {
     setNotice(nextId === current.variantId ? 'Datos actualizados sin cambiar SKU.' : 'Se creó una nueva variante con SKU ' + variant.sku + '. La variante anterior conserva su historial.')
   }
 
-  async function createProduct(event: FormEvent) {
-    event.preventDefault()
+  async function createProduct() {
     if (!supabase) return
     const sizes = [...new Set(productSizes.split(',').map(value => value.trim()).filter(Boolean))]
     const colors = productColors.filter(color => color.name.trim())
@@ -413,7 +406,6 @@ export default function AdminEntriesERP() {
     }
     const productId = data as string
     await load()
-    const created = variants.filter(variant => variant.product_id === productId)
     const [newVariants] = await Promise.all([
       supabase.from('product_variants').select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)').eq('product_id', productId),
     ])
@@ -502,8 +494,7 @@ export default function AdminEntriesERP() {
     setZipBusy(false)
   }
 
-  async function registerEntry(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function registerEntry() {
     if (!supabase || !canRegister) return
     const payload = lines.map(line => ({
       variant_id: line.variantId,
@@ -578,7 +569,7 @@ export default function AdminEntriesERP() {
         <button type="button" className="erp-button secondary" onClick={() => { setLines([]); setNotes(''); setPurchaseDate(localDate()); requestId.current = crypto.randomUUID(); setNotice('Nueva recepción preparada.'); setError('') }}>Limpiar entrada</button>
       </header>
       <AdminFeedback error={error} notice={notice} />
-      <form onSubmit={registerEntry}>
+      <div>
         <section className="erp-card">
           <div className="erp-step-heading"><span>01</span><div><h2>Datos de recepción</h2><p>Solo fecha y una nota interna opcional.</p></div></div>
           <div className="erp-form-grid two">
@@ -636,7 +627,7 @@ export default function AdminEntriesERP() {
             <div className="erp-color-editor"><div className="erp-picker-variant-head"><strong>Colores y tonos</strong><button type="button" className="erp-text-button" onClick={() => setProductColors(current => [...current, { name: '', hex: '#777777' }])}>＋ Añadir color</button></div>
               {productColors.map((color, index) => <div className="erp-color-row" key={index}><input placeholder="Color" value={color.name} onChange={event => setProductColors(current => current.map((item, i) => i === index ? { ...item, name: event.target.value } : item))}/><input type="color" value={color.hex} onChange={event => setProductColors(current => current.map((item, i) => i === index ? { ...item, hex: event.target.value } : item))}/><button type="button" className="erp-text-button danger" onClick={() => setProductColors(current => current.filter((_, i) => i !== index))} disabled={productColors.length === 1}>Quitar</button></div>)}
             </div>
-            <button type="button" className="erp-button primary" onClick={event => { const form = event.currentTarget.closest('.erp-inline-editor'); if (form) { const fake = { preventDefault: () => {} } as FormEvent; void createProduct(fake) } }} disabled={busy === 'create-product'}>{busy === 'create-product' ? 'Creando…' : 'Crear y añadir variantes a la entrada'}</button>
+            <button type="button" className="erp-button primary" onClick={() => void createProduct()} disabled={busy === 'create-product'}>{busy === 'create-product' ? 'Creando…' : 'Crear y añadir variantes a la entrada'}</button>
           </section>}
 
           {duplicateOpen && <form className="erp-inline-editor" onSubmit={saveDuplicate}>
@@ -698,7 +689,7 @@ export default function AdminEntriesERP() {
             <div><span>Valor de venta previsto</span><strong>{money(saleValue)}</strong></div>
           </div>
         </section>
-        <div className="erp-form-footer"><span>{canRegister ? 'Todo listo para registrar la recepción.' : 'Completa las filas pendientes para activar el registro.'}</span><button className="erp-button primary large" disabled={!canRegister || busy === 'register'}>{busy === 'register' ? 'Registrando…' : 'Registrar entrada y actualizar inventario'}</button></div>
+        <div className="erp-form-footer"><span>{missingPhotos > 0 ? missingPhotos + ' variante(s) necesitan una foto específica por SKU.' : canRegister ? 'Todo listo para registrar la recepción.' : 'Completa las filas pendientes para activar el registro.'}</span><button type="button" className="erp-button primary large" disabled={!canRegister || busy === 'register'} onClick={() => void registerEntry()}>{busy === 'register' ? 'Registrando…' : 'Registrar entrada y actualizar inventario'}</button></div>
       </form>
 
       <section className="erp-card erp-history">
