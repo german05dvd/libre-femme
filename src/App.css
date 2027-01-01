@@ -1949,3 +1949,501 @@ html { scroll-padding-top: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .persistent-navbar { transition: none; }
 }
+
+
+/* Storefront finishing pass — navigation states, full-bleed catalog and workshop launch preview. */
+.collection-section.section-wrap {
+  width: 100%;
+  max-width: none;
+}
+.collection-section > .section-heading,
+.collection-section > .collection-toolbar,
+.collection-section > .product-grid,
+.collection-section > .no-results,
+.collection-section > .demo-note {
+  width: 100%;
+  max-width: 1240px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.collection-section {
+  background-position: center top;
+  background-repeat: repeat-y;
+  background-size: 100% auto;
+}
+.collection-toolbar {
+  display: grid;
+  grid-template-columns: minmax(210px, 280px) minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: initial;
+  gap: 15px 20px;
+  margin-top: 38px;
+}
+.collection-toolbar > .product-search {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  flex: initial;
+}
+.category-filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.category-filters .filter-chip {
+  min-height: 34px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #6d6d60;
+  white-space: nowrap;
+}
+.category-filters .filter-chip.active {
+  border-color: rgba(61, 70, 53, .16);
+  background: rgba(61, 70, 53, .08);
+  color: var(--chocolate);
+}
+.product-count {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+/* The navigation has two deliberate modes: full links over post-hero, search and bag in the shop. */
+.persistent-navbar.nav-posthero {
+  width: min(calc(100% - 64px), 1240px);
+  justify-content: space-between;
+}
+.persistent-navbar.nav-collection {
+  top: 14px;
+  right: clamp(18px, 4vw, 56px);
+  left: auto;
+  width: 112px;
+  height: 58px !important;
+  justify-content: space-between;
+  padding: 0 9px !important;
+  border-radius: 999px;
+  transform: translateY(-10px);
+}
+.persistent-navbar.nav-collection.is-visible {
+  transform: translateY(0);
+}
+.persistent-navbar.nav-collection .nav-search-trigger,
+.persistent-navbar.nav-collection .nav-cart-trigger {
+  width: 40px;
+  height: 40px;
+}
+.persistent-navbar.nav-collection .persistent-nav-actions {
+  gap: 0;
+  margin-left: 0;
+}
+.persistent-navbar.nav-collection .nav-cart-trigger .cart-count {
+  top: 0;
+  right: -2px;
+}
+.persistent-navbar.nav-hidden {
+  pointer-events: none;
+}
+.persistent-nav-links a {
+  position: relative;
+  padding: 10px 0;
+  transition: color .18s ease;
+}
+.persistent-nav-links a::after {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: var(--clay);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .2s ease;
+}
+.persistent-nav-links a:hover::after,
+.persistent-nav-links a:focus-visible::after {
+  transform: scaleX(1);
+}
+.nav-search-trigger { flex: 0 0 40px; }
+
+/* Product photography and the bag remain consistent from card to checkout. */
+.product-art .catalog-product-image {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+.cart-thumb {
+  position: relative;
+  background: #eeeae0;
+}
+.cart-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.quantity-control button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+.cart-drawer {
+  width: min(100%, 500px);
+  border-radius: 14px 0 0 14px;
+}
+.cart-line-info { min-width: 0; }
+.cart-line-info h3 { line-height: 1.15; }
+.cart-line-info > span { display: block; line-height: 1.55; }
+.checkout-button { min-height: 50px; }
+.product-modal-image { background: #f0ede5; }
+.product-modal-info { min-width: 0; }
+.product-modal-description { overflow-wrap: anywhere; }
+.product-modal-variant-grid { align-items: start; }
+.product-modal-color-options button:focus-visible,
+.product-modal-options button:focus-visible,
+.quantity-control button:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 3px;
+}
+
+/* Editorial teaser: upcoming workshops, not published guides or unavailable bookings. */
+.workshops-section {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(70px, 8vw, 112px) clamp(22px, 7vw, 100px) 56px;
+  background: #292821;
+  color: #f6f2e9;
+  isolation: isolate;
+}
+.workshops-section::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background:
+    radial-gradient(ellipse at 90% 6%, rgba(183, 125, 105, .18), transparent 36%),
+    radial-gradient(ellipse at 5% 100%, rgba(139, 151, 112, .16), transparent 42%),
+    repeating-linear-gradient(120deg, transparent 0 110px, rgba(246, 242, 233, .025) 111px, transparent 112px 220px);
+}
+.workshops-shell {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.workshops-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr);
+  align-items: end;
+  gap: 42px;
+  margin-bottom: 42px;
+}
+.workshops-heading .eyebrow {
+  margin-bottom: 18px;
+  color: #c49a83;
+}
+.workshops-heading h2 {
+  max-width: 780px;
+  margin: 0;
+  color: #f8f3ea;
+  font-family: var(--serif);
+  font-size: clamp(42px, 5.4vw, 72px);
+  font-weight: 400;
+  letter-spacing: -.055em;
+  line-height: .98;
+  text-wrap: balance;
+}
+.workshops-heading h2 em {
+  color: #c99b82;
+  font-weight: 400;
+}
+.workshops-heading > p {
+  max-width: 390px;
+  margin: 0 0 5px;
+  color: rgba(246, 242, 233, .68);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.workshop-feature {
+  display: grid;
+  grid-template-columns: minmax(280px, .86fr) minmax(0, 1.14fr);
+  min-height: 430px;
+  border: 1px solid rgba(246, 242, 233, .15);
+  background: rgba(255, 251, 243, .055);
+  box-shadow: 0 22px 70px rgba(0, 0, 0, .14);
+}
+.workshop-poster {
+  position: relative;
+  display: flex;
+  min-height: 430px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 30px;
+  background:
+    radial-gradient(circle at 72% 28%, rgba(233, 210, 187, .82) 0 10%, transparent 10.4%),
+    linear-gradient(137deg, transparent 0 43%, rgba(81, 93, 69, .78) 43% 60%, transparent 60%),
+    linear-gradient(145deg, #b38b72 0%, #84644f 55%, #49372c 100%);
+  isolation: isolate;
+}
+.workshop-poster::before {
+  position: absolute;
+  z-index: -1;
+  inset: 18px;
+  border: 1px solid rgba(255, 248, 238, .48);
+  content: "";
+}
+.workshop-poster::after {
+  position: absolute;
+  z-index: -1;
+  right: -18%;
+  bottom: -30%;
+  width: 90%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 248, 238, .26);
+  border-radius: 50%;
+  box-shadow: 0 0 0 25px rgba(255, 248, 238, .045), 0 0 0 55px rgba(255, 248, 238, .035);
+  content: "";
+}
+.workshop-poster-index,
+.workshop-poster-caption,
+.workshop-poster-number {
+  position: absolute;
+  color: rgba(255, 248, 238, .86);
+  font-size: 8px;
+  letter-spacing: .18em;
+}
+.workshop-poster-index { top: 44px; left: 44px; }
+.workshop-poster-caption { bottom: 43px; left: 44px; }
+.workshop-poster-number { right: 43px; bottom: 43px; }
+.workshop-poster-mark {
+  color: #fff8ee;
+  font-family: var(--sans);
+  font-size: clamp(28px, 4vw, 48px);
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-shadow: 0 4px 24px rgba(48, 31, 22, .2);
+}
+.workshop-poster-mark em {
+  display: block;
+  margin-top: -12px;
+  color: #f2d3bd;
+  font-family: var(--serif);
+  font-size: clamp(44px, 6vw, 68px);
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -.06em;
+  text-align: right;
+}
+.workshop-feature-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(28px, 4.5vw, 62px);
+}
+.workshop-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border: 1px solid rgba(201, 155, 130, .38);
+  border-radius: 999px;
+  color: #e1c4b1;
+  font-size: 8px;
+  letter-spacing: .14em;
+}
+.workshop-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d09b73;
+  box-shadow: 0 0 0 4px rgba(208, 155, 115, .12);
+}
+.workshop-edition {
+  margin: 26px 0 12px;
+  color: #c59b83;
+  font-size: 8px;
+  letter-spacing: .18em;
+}
+.workshop-feature-copy h3 {
+  max-width: 520px;
+  margin: 0 0 16px;
+  color: #faf5ed;
+  font-family: var(--serif);
+  font-size: clamp(34px, 4.2vw, 52px);
+  font-weight: 400;
+  letter-spacing: -.04em;
+  line-height: 1.02;
+}
+.workshop-description {
+  max-width: 580px;
+  margin: 0;
+  color: rgba(246, 242, 233, .7);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.workshop-topics {
+  display: grid;
+  width: 100%;
+  gap: 0;
+  margin-top: 25px;
+  border-top: 1px solid rgba(246, 242, 233, .15);
+}
+.workshop-topics span {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(246, 242, 233, .12);
+  color: #f4ebdf;
+  font-family: var(--serif);
+  font-size: 18px;
+}
+.workshop-topics b {
+  color: #c99b82;
+  font-family: var(--sans);
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: .12em;
+}
+.workshop-feature-footer {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
+  color: rgba(246, 242, 233, .52);
+  font-size: 7px;
+  letter-spacing: .14em;
+}
+.workshops-footnote {
+  margin: 20px 0 0;
+  color: rgba(246, 242, 233, .54);
+  font-size: 10px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+/* A compact closing signature anchors the storefront without adding another navigation bar. */
+.storefront-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px clamp(22px, 7vw, 100px);
+  background: #201f1a;
+  color: rgba(246, 242, 233, .64);
+}
+.storefront-footer .wordmark { color: #f6f2e9; font-size: 17px; }
+.storefront-footer .wordmark span { color: #c99b82; font-size: 21px; }
+.storefront-footer p { max-width: 370px; margin: 0; font-size: 9px; line-height: 1.7; }
+.storefront-footer nav { display: flex; gap: 22px; }
+.storefront-footer nav a {
+  color: #f6f2e9;
+  font-size: 8px;
+  letter-spacing: .12em;
+  text-decoration: none;
+}
+.storefront-footer nav a:hover { color: #c99b82; }
+
+@media (max-width: 900px) {
+  .collection-toolbar {
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  }
+  .collection-toolbar .product-count { grid-column: 2; grid-row: 1; }
+  .category-filters { grid-column: 1 / -1; }
+  .workshops-heading { grid-template-columns: 1fr; gap: 18px; }
+  .workshop-feature { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  .workshop-feature-copy { padding: 30px; }
+  .workshop-poster-index { top: 32px; left: 30px; }
+  .workshop-poster-caption { bottom: 32px; left: 30px; }
+  .workshop-poster-number { right: 29px; bottom: 32px; }
+}
+@media (max-width: 700px) {
+  .persistent-navbar.nav-posthero {
+    width: calc(100% - 20px);
+    height: 56px !important;
+    top: 8px;
+    padding: 0 12px !important;
+  }
+  .persistent-navbar.nav-posthero .persistent-nav-links { gap: 15px; }
+  .persistent-navbar.nav-posthero .persistent-nav-links a {
+    font-size: 8px;
+    letter-spacing: .08em;
+  }
+  .persistent-navbar.nav-posthero .persistent-nav-actions { gap: 5px; }
+  .persistent-navbar.nav-posthero .nav-icon-button { width: 34px; height: 34px; }
+  .persistent-navbar.nav-collection {
+    top: 8px;
+    right: 12px;
+    width: 100px;
+    height: 52px !important;
+    padding: 0 6px !important;
+  }
+  .persistent-navbar.nav-collection .nav-search-trigger,
+  .persistent-navbar.nav-collection .nav-cart-trigger { width: 38px; height: 38px; }
+  .collection-section.section-wrap {
+    padding: 66px 18px 74px;
+  }
+  .collection-section > .section-heading,
+  .collection-section > .collection-toolbar,
+  .collection-section > .product-grid,
+  .collection-section > .no-results,
+  .collection-section > .demo-note { width: 100%; }
+  .collection-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px 12px;
+    margin-top: 28px;
+  }
+  .collection-toolbar > .product-search {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .collection-toolbar .product-count { grid-column: 2; grid-row: 2; }
+  .category-filters {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0 0 5px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .category-filters::-webkit-scrollbar { display: none; }
+  .category-filters .filter-chip { flex: 0 0 auto; min-height: 32px; padding: 7px 9px; font-size: 9px; }
+  .workshops-section { padding: 62px 20px 42px; }
+  .workshops-heading { gap: 14px; margin-bottom: 28px; }
+  .workshops-heading h2 { font-size: clamp(40px, 10.5vw, 56px); }
+  .workshops-heading > p { font-size: 11px; }
+  .workshop-feature { grid-template-columns: 1fr; }
+  .workshop-poster { min-height: 300px; }
+  .workshop-poster-index { top: 30px; left: 32px; }
+  .workshop-poster-caption { bottom: 32px; left: 32px; font-size: 7px; }
+  .workshop-poster-number { right: 31px; bottom: 32px; }
+  .workshop-poster-mark { font-size: 32px; }
+  .workshop-poster-mark em { font-size: 50px; }
+  .workshop-feature-copy { padding: 26px 22px 24px; }
+  .workshop-feature-copy h3 { font-size: 38px; }
+  .workshop-description { font-size: 11px; }
+  .workshop-topics span { font-size: 17px; }
+  .workshop-feature-footer { flex-direction: column; gap: 7px; font-size: 7px; }
+  .workshops-footnote { text-align: left; }
+  .storefront-footer { align-items: flex-start; flex-direction: column; gap: 14px; padding: 27px 22px; }
+  .storefront-footer nav { gap: 18px; }
+}
+@media (max-width: 390px) {
+  .persistent-navbar.nav-posthero .persistent-nav-links { gap: 11px; }
+  .persistent-navbar.nav-posthero .persistent-nav-links a { font-size: 7px; }
+  .workshop-poster { min-height: 270px; }
+  .workshop-poster-caption { max-width: 190px; line-height: 1.5; }
+  .workshop-feature-copy h3 { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .persistent-navbar,
+  .persistent-navbar *,
+  .workshops-section * { transition-duration: .01ms !important; }
+}
