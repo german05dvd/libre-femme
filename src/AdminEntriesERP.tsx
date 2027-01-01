@@ -346,7 +346,7 @@ export default function AdminEntriesERP() {
     const weight = Number(editWeight)
     const quantity = Number(editQuantity)
     const cost = Number(editCost)
-    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(weight) || weight <= 0
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(weight) || weight <= 0
       || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(cost) || cost < 0) {
       setError('Comprueba precio de venta positivo, coste, cantidad y peso en libras.')
       return
