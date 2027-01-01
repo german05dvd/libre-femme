@@ -95,7 +95,7 @@ Deno.serve(async (request: Request) => {
                       suggestedCategory: { type: "STRING" },
                       description: { type: "STRING" },
                       productType: { type: "STRING" },
-                      attributes: { type: "OBJECT", additionalProperties: { type: "STRING" } },
+                      attributes: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, value: { type: "STRING" } }, required: ["name", "value"] } },
                       confidence: { type: "NUMBER" },
                     },
                     required: ["externalProductId", "suggestedName", "suggestedCategory", "description", "productType", "attributes", "confidence"],
@@ -137,7 +137,9 @@ Deno.serve(async (request: Request) => {
         suggestedCategory: typeof item.suggestedCategory === "string" && categories.has(item.suggestedCategory) ? item.suggestedCategory : "Otros",
         description: String(item.description ?? "").trim().slice(0, 240),
         productType: String(item.productType ?? "").trim().slice(0, 80),
-        attributes: item.attributes && typeof item.attributes === "object" && !Array.isArray(item.attributes) ? item.attributes : {},
+        attributes: Array.isArray(item.attributes)
+          ? Object.fromEntries(item.attributes.filter((entry): entry is { name: string; value: string } => Boolean(entry) && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string" && typeof (entry as { value?: unknown }).value === "string").map((entry) => [entry.name.slice(0, 60), entry.value.slice(0, 120)]))
+          : item.attributes && typeof item.attributes === "object" ? item.attributes : {},
         confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
       }))
       .filter((item) => item.suggestedName.length > 0);
