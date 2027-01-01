@@ -103,7 +103,20 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       }
       const indexed: Record<string, Suggestion> = {}
       all.forEach(item => { indexed[item.externalProductId] = item })
-      setSuggestions(indexed)
+      setSuggestions(current => ({ ...current, ...indexed }))
+      setDraftNames(current => {
+        const next = { ...current }
+        for (const item of all) {
+          const group = groups.find(candidate => candidate.externalProductId === item.externalProductId)
+          if (!next[item.externalProductId] || next[item.externalProductId] === group?.originalTitle.slice(0, 58)) next[item.externalProductId] = item.suggestedName
+        }
+        return next
+      })
+      setDraftCategories(current => {
+        const next = { ...current }
+        for (const item of all) if (!next[item.externalProductId] || next[item.externalProductId] === 'Otros') next[item.externalProductId] = item.suggestedCategory
+        return next
+      })
       setMessage('Gemini ha propuesto nombres y categorías para ' + all.length + ' productos. Revisa cada sugerencia; no se publica ni se crea nada automáticamente.')
     } catch (cause) {
       setAiError(cause instanceof Error ? cause.message : 'No se pudo conectar con Gemini.')
