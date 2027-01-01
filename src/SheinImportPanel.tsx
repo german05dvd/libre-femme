@@ -278,7 +278,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           <tbody>{rows.map(row => {
             const suggestion = suggestions[row.externalProductId]
             return <tr key={row.rowNumber}>
-              <td><strong>{suggestion?.suggestedName ?? row.originalTitle}</strong><small>ID {row.externalProductId} · fila {row.rowNumber}</small>{suggestion && <small>{suggestion.suggestedCategory} · confianza {Math.round(suggestion.confidence * 100)}%</small>}</td>
+              <td><strong>{suggestion?.suggestedName ?? row.originalTitle}</strong><small>ID {row.externalProductId} · línea {row.rowNumber}</small>{suggestion && <small>{suggestion.suggestedCategory} · confianza {Math.round(suggestion.confidence * 100)}%</small>}</td>
               <td>{row.sizeNormalized ?? row.sizeRaw ?? 'Sin talla'}<small>{row.sourceSku ?? 'Sin SKU'}{row.attributes.length ? ' · ' + row.attributes.map(attr => attr.attr_value_id).join('/') : ''}</small>{row.warnings.map(warning => <small className='shein-warning' key={warning}>{warning}</small>)}</td>
               <td><input aria-label={'Cantidad SHEIN fila ' + row.rowNumber} type="number" min="1" step="1" value={row.quantity} onChange={event => setRows(current => current.map(item => item.rowNumber === row.rowNumber ? { ...item, quantity: Math.max(1, Math.trunc(Number(event.target.value) || 1)), warnings: item.warnings.filter(warning => !warning.startsWith('Cantidad exportada')) } : item))}/>{row.warnings.some(warning => warning.startsWith('Cantidad exportada')) && <small className="shein-warning">Confirmar cantidad</small>}</td>
               <td>{row.currency === 'USD' ? money(row.landedUnitCostUsd) : 'Revisar moneda'}<small>Original {money(row.priceUsd)} {row.currency}</small></td>
