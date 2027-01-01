@@ -4,6 +4,8 @@ import AdminFeedback from './AdminFeedback'
 import { useAdminAccess } from './AdminERPAccess'
 import { supabase } from './lib/supabase'
 import { readZipFiles } from './lib/entry-import'
+import SheinImportPanel from './SheinImportPanel'
+import type { SheinImportRow } from './lib/shein-import'
 import './admin-erp.css'
 
 type Product = {
@@ -105,6 +107,7 @@ export default function AdminEntriesERP() {
   const [selectedLineId, setSelectedLineId] = useState('')
   const [query, setQuery] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [sheinOpen, setSheinOpen] = useState(false)
   const [selectedProductId, setSelectedProductId] = useState('')
   const [pickerSelections, setPickerSelections] = useState<Record<string, string>>({})
   const [pickerQuantities, setPickerQuantities] = useState<Record<string, string>>({})
@@ -425,6 +428,31 @@ export default function AdminEntriesERP() {
     setNotice('Producto y ' + list.length + ' variante(s) creados con SKU automático. Añade cantidades y costes de compra.')
   }
 
+  function addSheinImportRows(imported: Array<{ row: SheinImportRow; variantId: string }>) {
+    setLines(current => {
+      const next = new Map(current.map(line => [line.variantId, line]))
+      for (const { row, variantId } of imported) {
+        const variant = variants.find(item => item.id === variantId)
+        if (!variant?.products) continue
+        const existing = next.get(variantId)
+        const incomingQty = Math.max(1, Math.trunc(row.quantity))
+        const incomingCost = row.landedUnitCostUsd
+        if (existing) {
+          const oldQty = Math.max(0, Number(existing.quantity) || 0)
+          const newQty = oldQty + incomingQty
+          const weightedCost = newQty > 0 ? ((oldQty * (Number(existing.unitCost) || 0)) + incomingQty * incomingCost) / newQty : incomingCost
+          next.set(variantId, { ...existing, quantity: String(newQty), unitCost: weightedCost.toFixed(2) })
+        } else {
+          next.set(variantId, { ...emptyLine(variant), quantity: String(incomingQty), unitCost: incomingCost.toFixed(2) })
+        }
+      }
+      return [...next.values()]
+    })
+    setSelectedLineId(imported[0]?.variantId ?? '')
+    setNotice('Datos SHEIN añadidos. Revisa especialmente cantidades, variantes, peso, precio de venta y fotografías antes de registrar.')
+    setError('')
+  }
+
   async function importPhotoZip(file: File) {
     if (!supabase) return
     setZipBusy(true)
@@ -592,7 +620,8 @@ export default function AdminEntriesERP() {
         <section className="erp-card">
           <div className="erp-step-heading"><span>02</span><div><h2>Artículos recibidos</h2><p>Elige desde el catálogo o crea aquí el producto y sus variantes. La cantidad es la que entra ahora, no el stock anterior.</p></div></div>
           <div className="erp-action-toolbar">
-            <button type="button" className="erp-button primary" onClick={() => { setPickerOpen(value => !value); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>＋ Cargar del catálogo</button>
+            <button type="button" className="erp-button primary" onClick={() => { setSheinOpen(value => !value); setPickerOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>⇧ Importar Excel SHEIN</button>
+            <button type="button" className="erp-button secondary" onClick={() => { setPickerOpen(value => !value); setSheinOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>＋ Cargar del catálogo</button>
             <button type="button" className="erp-button secondary" onClick={() => { setCreateOpen(value => !value); setPickerOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Crear producto</button>
             <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareDuplicate(line) }}>Duplicar variante</button>
             <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareEdit(line) }}>Editar variante</button>
@@ -600,6 +629,7 @@ export default function AdminEntriesERP() {
             <input ref={zipInput} className="erp-hidden-input" type="file" accept=".zip,application/zip" onChange={event => { const file = event.target.files?.[0]; if (file) void importPhotoZip(file); event.currentTarget.value = '' }}/>
           </div>
           {zipSummary && <p className="erp-inline-note">{zipSummary}</p>}
+          {sheinOpen && <SheinImportPanel variants={variants} onImport={addSheinImportRows} onClose={() => setSheinOpen(false)} />}
 
           {pickerOpen && <section className="erp-picker">
             <div className="erp-picker-head"><div><h3>Seleccionar del catálogo</h3><p>Busca el producto, marca todas sus variantes o elige solo las que recibirás.</p></div><button type="button" className="erp-icon-button" onClick={() => setPickerOpen(false)} aria-label="Cerrar">×</button></div>
@@ -690,7 +720,7 @@ export default function AdminEntriesERP() {
                     <td><button className="erp-icon-button" type="button" aria-label={'Quitar ' + line.sku} onClick={event => { event.stopPropagation(); setLines(current => current.filter(item => item.variantId !== line.variantId)); if (selectedLineId === line.variantId) setSelectedLineId('') }}>×</button></td>
                   </tr>
                 })}
-                {!lines.length && <tr><td colSpan={9} className="erp-empty-cell">Carga productos del catálogo o crea el primero para empezar.</td></tr>}
+                {!lines.length && <tr><td colSpan={9} className="erp-empty-cell">Importa un Excel de SHEIN, carga productos del catálogo o crea el primero para empezar.</td></tr>}
               </tbody>
             </table>
           </div>
