@@ -63,18 +63,19 @@ export function useAdminAccess() {
   useEffect(() => {
     let active = true
     const userId = session?.user?.id
-    if (!userId || !supabase) {
-      setAuthorized(false)
-      setAuthorizationLoading(false)
-      return
-    }
+    if (!userId || !supabase) return
     if (readAdminCache(userId)) {
-      setAuthorized(true)
-      setAuthorizationLoading(false)
-      return
+      void Promise.resolve().then(() => {
+        if (!active) return
+        setAuthorized(true)
+        setAuthorizationLoading(false)
+      })
+      return () => { active = false }
     }
-    setAuthorizationLoading(true)
-    void supabase.from('profiles').select('role').eq('id', userId).maybeSingle().then(({ data, error }) => {
+    void Promise.resolve().then(async () => {
+      if (!active) return
+      setAuthorizationLoading(true)
+      const { data, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
       if (!active) return
       const isAdmin = !error && data?.role === 'admin'
       writeAdminCache(userId, isAdmin)
