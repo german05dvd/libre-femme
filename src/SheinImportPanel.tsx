@@ -3,7 +3,7 @@ import { parseXlsx } from './lib/entry-import'
 import { groupSheinProducts, parseSheinCart, type SheinImportRow } from './lib/shein-import'
 import { supabase } from './lib/supabase'
 
-type ImportVariant = { id: string; product_id: string; sku: string; color: string | null; color_hex?: string | null; size: string | null; sale_price: number; weight_lb: number | null; is_active: boolean; products: { id?: string; name: string; slug?: string; category?: string | null; description?: string | null; status?: string } | null }
+type ImportVariant = { id: string; product_id: string; sku: string; color: string | null; color_hex?: string | null; size: string | null; sale_price: number; weight_lb: number | null; is_active: boolean; products: { id: string; name: string; slug: string; category: string | null; description: string | null; status: string } | null }
 type Suggestion = { externalProductId: string; suggestedName: string; suggestedCategory: string; description: string; productType: string; attributes: Record<string, string>; confidence: number }
 type Props = {
   variants: ImportVariant[]
