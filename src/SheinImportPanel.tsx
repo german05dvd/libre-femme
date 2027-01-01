@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseXlsx } from './lib/entry-import'
 import { groupSheinProducts, parseSheinCart, type SheinImportRow } from './lib/shein-import'
 import { supabase } from './lib/supabase'
@@ -35,6 +35,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [aiError, setAiError] = useState('')
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
+
+  useEffect(() => { fileRef.current?.click() }, [])
 
   async function readFile(file: File) {
     if (!supabase) { setError('Supabase no está configurado.'); return }
@@ -267,10 +269,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   }
 
   return <section className="erp-picker shein-import-panel" aria-label="Importar Excel de SHEIN">
-    {rows.length === 0 && <div className="shein-import-upload">
-      <input ref={fileRef} className="erp-hidden-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }}/>
-      <button type="button" className="erp-button primary" onClick={() => fileRef.current?.click()} disabled={busy === 'read'}>{busy === 'read' ? 'Leyendo Excel…' : 'Importar Excel'}</button>
-    </div>}
+    <input ref={fileRef} className="erp-hidden-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }}/>
+    {rows.length === 0 && busy !== 'read' && <p className="erp-inline-note">Selecciona un archivo Excel .xlsx desde tu computadora.</p>}
     {busy === 'read' && <p className="erp-inline-note" role="status">Leyendo y validando el archivo…</p>}
     {busy === 'ai' && <p className="erp-inline-note" role="status">Gemini está normalizando los nombres automáticamente…</p>}
     {error && <p className="erp-validation-note" role="alert">{error}</p>}
