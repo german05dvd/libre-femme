@@ -155,7 +155,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         if (createError || !productId) throw new Error('No se pudo crear ' + name + ': ' + (createError?.message ?? 'sin respuesta'))
         const { error: sourceError } = await supabase.rpc('link_shein_source_product', {
           p_external_product_id: group.externalProductId, p_original_title: group.originalTitle, p_source_url: group.sourceUrl,
-          p_product_id: productId, p_normalized_title: name, p_suggested_category: draftCategories[group.externalProductId] || suggested?.suggestedCategory || 'Otros',
+          p_product_id: productId, p_normalized_title: suggested?.suggestedName ?? null, p_suggested_category: draftCategories[group.externalProductId] || suggested?.suggestedCategory || 'Otros',
           p_ai_metadata: suggested ? { description: suggested.description, productType: suggested.productType, attributes: suggested.attributes, confidence: suggested.confidence } : {},
         })
         if (sourceError) throw sourceError
