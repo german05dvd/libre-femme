@@ -159,6 +159,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           p_ai_metadata: suggested ? { description: suggested.description, productType: suggested.productType, attributes: suggested.attributes, confidence: suggested.confidence } : {},
         })
         if (sourceError) throw sourceError
+        setSourceProductIds(current => ({ ...current, [group.externalProductId]: productId as string }))
         const { data: productVariants, error: variantsError } = await supabase.from('product_variants')
           .select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)')
           .eq('product_id', productId)
