@@ -49,7 +49,6 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [error, setError] = useState('')
   const [aiError, setAiError] = useState('')
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
-  const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
 
   useEffect(() => {
     const saved = readSheinPanel()
