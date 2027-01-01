@@ -143,7 +143,9 @@ export default function AdminEntriesERP() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const requestId = useRef(crypto.randomUUID())
+  const requestFingerprint = useRef('')
   const dutyRequestId = useRef(crypto.randomUUID())
+  const dutyFingerprint = useRef('')
   const zipInput = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
@@ -503,6 +505,9 @@ export default function AdminEntriesERP() {
       unit_sale_price: Number(line.salePrice),
       weight_lb: Number(line.weightLb),
     }))
+    const fingerprint = JSON.stringify({ purchaseDate, notes: notes.trim() || null, items: payload })
+    if (requestFingerprint.current && requestFingerprint.current !== fingerprint) requestId.current = crypto.randomUUID()
+    requestFingerprint.current = fingerprint
     setBusy('register')
     setError('')
     setNotice('')
@@ -522,6 +527,7 @@ export default function AdminEntriesERP() {
     setSelectedLineId('')
     setNotes('')
     requestId.current = crypto.randomUUID()
+    requestFingerprint.current = ''
     await load()
   }
 
@@ -534,6 +540,9 @@ export default function AdminEntriesERP() {
       setError('Indica fecha, importe positivo y peso positivo en libras.')
       return
     }
+    const fingerprint = JSON.stringify({ purchaseId: activePurchase, date: dutyDate, amount, weight })
+    if (dutyFingerprint.current && dutyFingerprint.current !== fingerprint) dutyRequestId.current = crypto.randomUUID()
+    dutyFingerprint.current = fingerprint
     setBusy('duty')
     setError('')
     setNotice('')
@@ -553,6 +562,7 @@ export default function AdminEntriesERP() {
     setDutyWeight('')
     setDutyDate(localDate())
     dutyRequestId.current = crypto.randomUUID()
+    dutyFingerprint.current = ''
     setNotice('Lote de impuestos añadido al coste de la entrada.')
     await load()
   }
@@ -566,7 +576,7 @@ export default function AdminEntriesERP() {
     <div className="erp-module">
       <header className="erp-module-heading">
         <div><span className="erp-eyebrow">ABASTECIMIENTO · RECEPCIÓN</span><h1>Registrar mercancía</h1><p>Configura la entrada, incorpora los artículos y confirma una sola vez cuando todo esté revisado.</p></div>
-        <button type="button" className="erp-button secondary" onClick={() => { setLines([]); setNotes(''); setPurchaseDate(localDate()); requestId.current = crypto.randomUUID(); setNotice('Nueva recepción preparada.'); setError('') }}>Limpiar entrada</button>
+        <div className="erp-heading-actions">{loading && <span className="erp-loading-text">Actualizando catálogo e historial…</span>}<button type="button" className="erp-button secondary" onClick={() => { setLines([]); setNotes(''); setPurchaseDate(localDate()); requestId.current = crypto.randomUUID(); requestFingerprint.current = ''; setNotice('Nueva recepción preparada.'); setError('') }}>Limpiar entrada</button></div>
       </header>
       <AdminFeedback error={error} notice={notice} />
       <div>
