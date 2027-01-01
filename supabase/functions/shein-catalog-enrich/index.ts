@@ -61,7 +61,7 @@ Deno.serve(async (request: Request) => {
     "Genera nombres comerciales breves en español (2 a 4 palabras), elegantes, claros y descriptivos; no incluyas marca SHEIN ni frases SEO.",
     "Devuelve una categoría sugerida usando solo una de estas: Vestidos, Tops y blusas, Pantalones, Faldas, Conjuntos, Calzado, Bolsos, Accesorios, Joyería, Belleza, Hogar, Otros.",
     "La propuesta de nombre no tiene que ser única globalmente: la aplicación resolverá colisiones con el catálogo y pedirá revisión.",
-    "Para cada producto devuelve externalProductId exactamente como fue recibido, suggestedName, suggestedCategory, description (máximo 240 caracteres), productType, attributes (solo hechos explícitos) y confidence entre 0 y 1.",
+    "Para cada producto devuelve externalProductId exactamente como fue recibido, suggestedName, suggestedCategory, description (máximo 160 caracteres), productType y confidence entre 0 y 1. No incluyas atributos adicionales.",
     "Si no puedes clasificar con confianza, usa Otros y una confianza baja.",
     "Devuelve únicamente JSON válido siguiendo el esquema.",
     "PRODUCTOS:",
@@ -95,10 +95,9 @@ Deno.serve(async (request: Request) => {
                       suggestedCategory: { type: "STRING" },
                       description: { type: "STRING" },
                       productType: { type: "STRING" },
-                      attributes: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, value: { type: "STRING" } }, required: ["name", "value"] } },
                       confidence: { type: "NUMBER" },
                     },
-                    required: ["externalProductId", "suggestedName", "suggestedCategory", "description", "productType", "attributes", "confidence"],
+                    required: ["externalProductId", "suggestedName", "suggestedCategory", "description", "productType", "confidence"],
                   },
                 },
               },
@@ -122,10 +121,14 @@ Deno.serve(async (request: Request) => {
   }
 
   if (!response?.ok) return json({ error: "Gemini no respondió correctamente.", code: "GEMINI_REQUEST_FAILED" }, 502);
-  const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+  const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim() ?? "";
   try {
-    const parsed = JSON.parse(text) as { products?: unknown[] };
-    if (!Array.isArray(parsed.products)) throw new Error("Missing products array");
+    const withoutFence = text.replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "").trim();
+    const firstBrace = withoutFence.indexOf("{");
+    const lastBrace = withoutFence.lastIndexOf("}");
+    const jsonText = firstBrace >= 0 && lastBrace > firstBrace ? withoutFence.slice(firstBrace, lastBrace + 1) : withoutFence;
+    const parsed = JSON.parse(jsonText) as { products?: unknown[] };
+    if (!Array.isArray(parsed.products)) throw new Error("La respuesta no contiene un array products.");
     const allowed = new Set(products.map((item) => item.externalProductId));
     const categories = new Set(["Vestidos", "Tops y blusas", "Pantalones", "Faldas", "Conjuntos", "Calzado", "Bolsos", "Accesorios", "Joyería", "Belleza", "Hogar", "Otros"]);
     const normalized = parsed.products
@@ -137,14 +140,13 @@ Deno.serve(async (request: Request) => {
         suggestedCategory: typeof item.suggestedCategory === "string" && categories.has(item.suggestedCategory) ? item.suggestedCategory : "Otros",
         description: String(item.description ?? "").trim().slice(0, 240),
         productType: String(item.productType ?? "").trim().slice(0, 80),
-        attributes: Array.isArray(item.attributes)
-          ? Object.fromEntries(item.attributes.filter((entry): entry is { name: string; value: string } => Boolean(entry) && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string" && typeof (entry as { value?: unknown }).value === "string").map((entry) => [entry.name.slice(0, 60), entry.value.slice(0, 120)]))
-          : item.attributes && typeof item.attributes === "object" ? item.attributes : {},
+        attributes: {},
         confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
       }))
       .filter((item) => item.suggestedName.length > 0);
     return json({ model: result.modelVersion ?? model, products: normalized });
   } catch {
-    return json({ error: "Gemini returned a response that could not be validated as catalog JSON.", code: "INVALID_MODEL_RESPONSE" }, 502);
+    const finishReason = result.candidates?.[0] && "finishReason" in result.candidates[0] ? String((result.candidates[0] as { finishReason?: unknown }).finishReason ?? "unknown") : "unknown";
+    return json({ error: "Gemini returned a response that could not be validated as catalog JSON.", code: "INVALID_MODEL_RESPONSE", model, finishReason, responsePreview: text.slice(0, 500) }, 502);
   }
 });
