@@ -115,11 +115,13 @@ export async function parseXlsx(file: File): Promise<TabularData> {
     return cells.map(value => value ?? '')
   }).filter(row => row.some(value => value !== ''))
   if (rows.length < 2) throw new Error('La primera hoja no contiene filas de datos.')
-  const normalizeHeader = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  // Share-A-Cart exports a metadata preamble before the actual column headings.
+  // Detect the header row by its semantic columns instead of assuming row 1.
+  const requiredSheinHeaders = ['id', 'title', 'quantity', 'currency', 'skudata', 'link']
   const sheinHeaderIndex = rows.findIndex(row => {
     const headers = row.map(normalizeHeader)
-    return headers.includes('id') && headers.includes('title') && headers.includes('quantity')
-      && headers.includes('currency') && headers.includes('skudata') && headers.includes('link')
+    return requiredSheinHeaders.every(header => headers.includes(header))
   })
   const headerIndex = sheinHeaderIndex >= 0 ? sheinHeaderIndex : 0
   return { headers: rows[headerIndex].map(v => v.trim()), rows: rows.slice(headerIndex + 1) }
