@@ -42,6 +42,10 @@ create index if not exists supplier_variant_sources_variant_idx
   on public.supplier_variant_sources(variant_id) where variant_id is not null;
 create index if not exists supplier_variant_sources_external_idx
   on public.supplier_variant_sources(supplier, external_product_id);
+create index if not exists supplier_product_sources_created_by_idx
+  on public.supplier_product_sources(created_by) where created_by is not null;
+create index if not exists supplier_variant_sources_created_by_idx
+  on public.supplier_variant_sources(created_by) where created_by is not null;
 
 alter table public.supplier_product_sources enable row level security;
 alter table public.supplier_variant_sources enable row level security;
