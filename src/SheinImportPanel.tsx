@@ -12,8 +12,8 @@ type Props = {
 }
 const fingerprint = (row: SheinImportRow) => row.attributes.length
   ? JSON.stringify([...row.attributes].sort((a, b) => a.attr_id.localeCompare(b.attr_id)))
-  : row.sizeNormalized ? 'size:' + row.sizeNormalized.toLowerCase()
-    : row.sourceSku ? 'sku:' + row.sourceSku.toLowerCase() : 'unresolved'
+  : row.sourceSku ? 'sku:' + row.sourceSku.toLowerCase() + '|size:' + (row.sizeNormalized ?? '').toLowerCase()
+    : row.sizeNormalized ? 'size:' + row.sizeNormalized.toLowerCase() : 'unresolved:' + row.rowNumber
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
 
 export default function SheinImportPanel({ variants, onImport, onClose }: Props) {
@@ -28,7 +28,6 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [aiError, setAiError] = useState('')
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
-  const keyFor = (row: SheinImportRow) => row.externalProductId + ':' + fingerprint(row)
 
   async function readFile(file: File) {
     setBusy('read'); setError(''); setMessage(''); setAiError('')
