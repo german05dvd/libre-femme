@@ -34,11 +34,12 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [aiError, setAiError] = useState('')
+  const [quantityConfirmed, setQuantityConfirmed] = useState(false)
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
 
   async function readFile(file: File) {
-    setBusy('read'); setError(''); setMessage(''); setAiError('')
+    setBusy('read'); setError(''); setMessage(''); setAiError(''); setQuantityConfirmed(false)
     try {
       const data = await parseXlsx(file)
       const parsed = parseSheinCart(data.headers, data.rows)
@@ -130,6 +131,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
 
   async function createDraftProducts() {
     if (!supabase || !rows.length) return
+    if (!quantityConfirmed && rows.some(row => row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
     const pending = groups.filter(group => !sourceProductIds[group.externalProductId])
     if (!pending.length) { setMessage('Todos los productos ya están vinculados a productos LIBRE. Vincula las variantes pendientes en la tabla.'); return }
     setBusy('create-drafts'); setError('')
@@ -196,6 +198,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   async function saveMappingsAndImport() {
     if (!supabase) return
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))
+    if (selected.length && !quantityConfirmed) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
     setBusy('save'); setError('')
     try {
       for (const group of groups) {
@@ -262,6 +265,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         <p>El factor ×1.08 se aplica solo al precio del Excel. Todas las cantidades iniciales están sujetas a revisión.</p>
         <button type="button" className="erp-button secondary" onClick={() => void enrich()} disabled={busy === 'ai'}>{busy === 'ai' ? 'Gemini está analizando…' : '✦ Sugerir nombres y categorías con Gemini'}</button>
       </div>
+      <label className="shein-quantity-confirm"><input type="checkbox" checked={quantityConfirmed} onChange={event => setQuantityConfirmed(event.target.checked)}/><span><strong>He revisado las cantidades del carrito.</strong><small>Share-A-Cart exporta 1 por defecto; confirmar esto evita recibir cantidades equivocadas.</small></span></label>
       {aiError && <p className="erp-validation-note">{aiError}</p>}
       <section className="shein-draft-section">
         <div className="erp-picker-variant-head"><strong>Preparar productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} sin vincular</span></div>
