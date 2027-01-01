@@ -107,7 +107,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const { data, error: invokeError } = await supabase.functions.invoke('shein-catalog-enrich', {
           body: { products: batch.map(group => ({ externalProductId: group.externalProductId, originalTitle: group.originalTitle, sourceUrl: group.sourceUrl })) },
         })
-        if (invokeError) throw new Error(invokeError.message)
+        if (invokeError) {
+          const context = (invokeError as { context?: unknown }).context
+          const payload = context instanceof Response ? await context.clone().json().catch(() => null) as { error?: string } | null : null
+          throw new Error(payload?.error ?? invokeError.message)
+        }
         if (data?.error) throw new Error(data.error)
         all.push(...(data?.products ?? []))
       }
