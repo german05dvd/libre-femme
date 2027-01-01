@@ -123,7 +123,7 @@ Deno.serve(async (request: Request) => {
   if (!response?.ok) return json({ error: "Gemini no respondió correctamente.", code: "GEMINI_REQUEST_FAILED" }, 502);
   const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim() ?? "";
   try {
-    const withoutFence = text.replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "").trim();
+    const withoutFence = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
     const firstBrace = withoutFence.indexOf("{");
     const lastBrace = withoutFence.lastIndexOf("}");
     const jsonText = firstBrace >= 0 && lastBrace > firstBrace ? withoutFence.slice(firstBrace, lastBrace + 1) : withoutFence;
