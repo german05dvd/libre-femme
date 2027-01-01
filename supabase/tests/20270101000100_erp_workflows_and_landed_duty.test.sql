@@ -42,11 +42,12 @@ select product.id,
   'c2000000-0000-4000-8000-000000000001'
 from product;
 
-select plan(28);
+select plan(29);
 
 select has_column('public','orders','sale_request_id','sales have an idempotency key');
 select has_table('public','purchase_duty_batches','post-receipt duty batches are stored separately');
 select has_table('public','purchase_duty_batch_allocations','duty batches preserve their allocation audit');
+select ok(exists (select 1 from pg_indexes where schemaname='public' and tablename='purchase_duty_batches' and indexname='purchase_duty_batches_created_by_idx'),'duty batch creator foreign key has a supporting index');
 select has_column('public','purchase_items','weight_lb_snapshot','each receipt line preserves the unit weight used in future landed-cost allocations');
 select has_function('public','register_purchase_receipt',array['uuid','date','text','jsonb'],'receiving is an atomic admin operation');
 select has_function('public','record_purchase_duty_batch',array['uuid','uuid','date','numeric','numeric'],'late import duty can be posted to a received purchase');
