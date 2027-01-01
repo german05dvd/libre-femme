@@ -95,6 +95,21 @@ begin
     raise exception 'Purchase not found for purchase item';
   end if;
 
+  if parent_status = 'received' and tg_op = 'UPDATE' then
+    raise notice 'ERP GUARD DIAGNOSTIC: setting=%, id=%, purchase=%, variant=%, quantity=%, unit_cost=%, line_total=%, created_at=%, sale_price=%, weight_snapshot=%, allocated_non_decreasing=%',
+      current_setting('app.allow_received_purchase_cost_update', true),
+      new.id = old.id,
+      new.purchase_id = old.purchase_id,
+      new.variant_id = old.variant_id,
+      new.quantity = old.quantity,
+      new.unit_cost = old.unit_cost,
+      new.line_total = old.line_total,
+      new.created_at = old.created_at,
+      new.unit_sale_price_usd is not distinct from old.unit_sale_price_usd,
+      new.weight_lb_snapshot is not distinct from old.weight_lb_snapshot,
+      new.allocated_cost_usd >= old.allocated_cost_usd;
+  end if;
+
   if parent_status = 'received'
      and tg_op = 'UPDATE'
      and current_setting('app.allow_received_purchase_cost_update', true) = 'on'
