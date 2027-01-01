@@ -5,7 +5,7 @@
 1. En Administración → Entradas, elige **Importar Excel SHEIN**.
 2. Sube el archivo `.xlsx` exportado por Share-A-Cart.
 3. El lector local encuentra la cabecera aunque Share-A-Cart añada filas de metadatos antes de la tabla.
-4. Se extraen ID SHEIN, título original, cantidad, importe, moneda, SKU Data, atributos, talla y URL.
+4. Se extraen ID SHEIN, título original, cantidad, importe, moneda, SKU Data, atributos, talla y URL. En este Excel el texto visible de Link apunta a la ficha SHEIN (`/sac-p-<id>.html`); el hipervínculo real de Excel redirige a través de Share-A-Cart (`/uv/<cart>/<URL codificada>`). El importador conserva la URL SHEIN visible como referencia canónica y no necesita automatizar el redirect.
 5. Los precios en USD importados se multiplican por 1.08 y se redondean a centavos. Los costes introducidos manualmente en la recepción no se transforman. Las monedas distintas de USD quedan bloqueadas para importación.
 6. Se consultan las tablas de identidad de proveedor para recuperar asociaciones SHEIN ↔ LIBRE anteriores.
 7. Se pueden corregir cantidades y seleccionar manualmente la variante LIBRE correspondiente.
