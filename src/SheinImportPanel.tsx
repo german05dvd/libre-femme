@@ -14,6 +14,11 @@ const fingerprint = (row: SheinImportRow) => row.attributes.length
   ? JSON.stringify([...row.attributes].sort((a, b) => a.attr_id.localeCompare(b.attr_id)))
   : row.sourceSku ? 'sku:' + row.sourceSku.toLowerCase() + '|size:' + (row.sizeNormalized ?? '').toLowerCase()
     : row.sizeNormalized ? 'size:' + row.sizeNormalized.toLowerCase() : 'unresolved:' + row.rowNumber
+const fallbackName = (title: string) => {
+  const cleaned = title.replace(/\\bSHEIN\\b/gi, '').replace(/\\s+/g, ' ').split(/[,.!?]/)[0].trim()
+  if (cleaned.length <= 56) return cleaned
+  return cleaned.slice(0, 56).replace(/\\s+\\S*$/, '').trim()
+}
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
 
 export default function SheinImportPanel({ variants, onImport, onClose }: Props) {
@@ -63,7 +68,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       const linkedProducts: Record<string, string> = {}
       for (const source of productLinks ?? []) if (source.product_id) linkedProducts[source.external_product_id] = source.product_id
       setSourceProductIds(linkedProducts)
-      setDraftNames(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedName ?? row.originalTitle.slice(0, 58)])))
+      setDraftNames(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedName ?? fallbackName(row.originalTitle)])))
       setDraftCategories(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedCategory ?? 'Otros'])))
       for (const row of parsed) {
         const exact = (variantLinks ?? []).find(link => link.external_product_id === row.externalProductId
@@ -108,7 +113,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const next = { ...current }
         for (const item of all) {
           const group = groups.find(candidate => candidate.externalProductId === item.externalProductId)
-          if (!next[item.externalProductId] || next[item.externalProductId] === group?.originalTitle.slice(0, 58)) next[item.externalProductId] = item.suggestedName
+          if (!next[item.externalProductId] || next[item.externalProductId] === (group ? fallbackName(group.originalTitle) : '')) next[item.externalProductId] = item.suggestedName
         }
         return next
       })
@@ -133,7 +138,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     try {
       for (const group of pending) {
         const suggested = suggestions[group.externalProductId]
-        let name = (draftNames[group.externalProductId] || suggested?.suggestedName || group.originalTitle.slice(0, 58)).trim()
+        let name = (draftNames[group.externalProductId] || suggested?.suggestedName || fallbackName(group.originalTitle)).trim()
         if (!name) name = 'Producto SHEIN ' + group.externalProductId
         if (usedNames.has(name.toLocaleLowerCase())) name = name + ' ' + group.externalProductId.slice(-4)
         usedNames.add(name.toLocaleLowerCase())
