@@ -65,7 +65,7 @@ set purchase_id = public.register_purchase_receipt(
 
 select is((select p.status from public.purchases p join erp_test_context c on c.purchase_id=p.id),'received','registering an entry receives it in the same operation');
 select is((select count(*) from public.purchase_items pi join erp_test_context c on c.purchase_id=pi.purchase_id),2::bigint,'the receipt stores all variant rows');
-select is((select sum(quantity_on_hand) from public.inventory_stock where variant_id in (select variant_a from erp_test_context union select variant_b from erp_test_context)),3,'the receipt updates stock exactly once');
+select is((select sum(quantity_on_hand) from public.inventory_stock where variant_id in (select variant_a from erp_test_context union select variant_b from erp_test_context)),3::bigint,'the receipt updates stock exactly once');
 select is((select public.register_purchase_receipt(request_id,current_date,'First commercial receipt',
   jsonb_build_array(
     jsonb_build_object('variant_id',variant_a,'quantity',2,'unit_cost',10,'unit_sale_price',30,'weight_lb',1),
@@ -109,7 +109,7 @@ set sale_id = public.register_sale(
 select is((select status from public.orders o join erp_test_context c on c.sale_id=o.id),'confirmed','sale is confirmed by the single register action');
 select is((select created_at from public.orders o join erp_test_context c on c.sale_id=o.id),now() - interval '2 hours','sale history keeps the operator selected timestamp');
 select is((select customer_name is null and customer_phone is null from public.orders o join erp_test_context c on c.sale_id=o.id),true,'sale does not require customer name or phone');
-select is((select sum(quantity_on_hand) from public.inventory_stock where variant_id in (select variant_a from erp_test_context union select variant_b from erp_test_context)),0,'confirmed sale deducts the cart exactly once');
+select is((select sum(quantity_on_hand) from public.inventory_stock where variant_id in (select variant_a from erp_test_context union select variant_b from erp_test_context)),0::bigint,'confirmed sale deducts the cart exactly once');
 select is((select public.register_sale('c4000000-0000-4000-8000-000000000001',now() - interval '2 hours','Internal sale fixture',
   jsonb_build_array(
     jsonb_build_object('variant_id',variant_a,'quantity',2),
