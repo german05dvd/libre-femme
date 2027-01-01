@@ -19,16 +19,31 @@ const fallbackName = (title: string) => {
   if (cleaned.length <= 56) return cleaned
   return cleaned.slice(0, 56).replace(/\s+\S*$/, '').trim()
 }
+type SavedSheinPanel = {
+  rows?: SheinImportRow[]
+  mapping?: Record<string, string>
+  suggestions?: Record<string, Suggestion>
+  sourceProductIds?: Record<string, string>
+  draftNames?: Record<string, string>
+  draftCategories?: Record<string, string>
+}
+const SHEIN_PANEL_KEY = 'libre-shein-import-panel-v1'
+function readSheinPanel(): SavedSheinPanel {
+  try {
+    const value = sessionStorage.getItem(SHEIN_PANEL_KEY)
+    return value ? JSON.parse(value) as SavedSheinPanel : {}
+  } catch { return {} }
+}
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
 
 export default function SheinImportPanel({ variants, onImport, onClose }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [rows, setRows] = useState<SheinImportRow[]>([])
-  const [mapping, setMapping] = useState<Record<string, string>>({})
-  const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({})
-  const [sourceProductIds, setSourceProductIds] = useState<Record<string, string>>({})
-  const [draftNames, setDraftNames] = useState<Record<string, string>>({})
-  const [draftCategories, setDraftCategories] = useState<Record<string, string>>({})
+  const [rows, setRows] = useState<SheinImportRow[]>(() => readSheinPanel().rows || [])
+  const [mapping, setMapping] = useState<Record<string, string>>(() => readSheinPanel().mapping || {})
+  const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>(() => readSheinPanel().suggestions || {})
+  const [sourceProductIds, setSourceProductIds] = useState<Record<string, string>>(() => readSheinPanel().sourceProductIds || {})
+  const [draftNames, setDraftNames] = useState<Record<string, string>>(() => readSheinPanel().draftNames || {})
+  const [draftCategories, setDraftCategories] = useState<Record<string, string>>(() => readSheinPanel().draftCategories || {})
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -36,7 +51,15 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const groups = useMemo(() => groupSheinProducts(rows), [rows])
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
 
-  useEffect(() => { fileRef.current?.click() }, [])
+  useEffect(() => {
+    const saved = readSheinPanel()
+    if (!saved.rows?.length) fileRef.current?.click()
+  }, [])
+
+  useEffect(() => {
+    try { sessionStorage.setItem(SHEIN_PANEL_KEY, JSON.stringify({ rows, mapping, suggestions, sourceProductIds, draftNames, draftCategories })) }
+    catch { /* Import continues if browser storage is unavailable. */ }
+  }, [rows, mapping, suggestions, sourceProductIds, draftNames, draftCategories])
 
   async function readFile(file: File) {
     if (!supabase) { setError('Supabase no está configurado.'); return }
