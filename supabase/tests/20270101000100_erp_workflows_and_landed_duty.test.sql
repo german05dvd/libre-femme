@@ -42,11 +42,12 @@ select product.id,
   'c2000000-0000-4000-8000-000000000001'
 from product;
 
-select plan(27);
+select plan(28);
 
 select has_column('public','orders','sale_request_id','sales have an idempotency key');
 select has_table('public','purchase_duty_batches','post-receipt duty batches are stored separately');
 select has_table('public','purchase_duty_batch_allocations','duty batches preserve their allocation audit');
+select has_column('public','purchase_items','weight_lb_snapshot','each receipt line preserves the unit weight used in future landed-cost allocations');
 select has_function('public','register_purchase_receipt',array['uuid','date','text','jsonb'],'receiving is an atomic admin operation');
 select has_function('public','record_purchase_duty_batch',array['uuid','uuid','date','numeric','numeric'],'late import duty can be posted to a received purchase');
 select has_function('public','register_sale',array['uuid','timestamp with time zone','text','jsonb'],'sales are created and confirmed atomically');
