@@ -138,15 +138,15 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           const context = (invokeError as { context?: unknown }).context
           let detail = ''
           if (context instanceof Response) {
-            const payload = await context.clone().json().catch(() => null) as { error?: string; code?: string; status?: number } | null
-            detail = [payload?.code, payload?.error, payload?.status ? 'HTTP ' + payload.status : ''].filter(Boolean).join(' · ')
+            const payload = await context.clone().json().catch(() => null) as { error?: string; code?: string; status?: number; model?: string; finishReason?: string; responsePreview?: string } | null
+            detail = [payload?.code, payload?.error, payload?.status ? 'HTTP ' + payload.status : '', payload?.model ? 'Modelo: ' + payload.model : '', payload?.finishReason ? 'Finalización: ' + payload.finishReason : '', payload?.responsePreview ? 'Respuesta: ' + payload.responsePreview : ''].filter(Boolean).join(' · ')
           } else if (context && typeof context === 'object') {
             const value = context as { status?: number; statusText?: string }
             detail = [value.status ? 'HTTP ' + value.status : '', value.statusText].filter(Boolean).join(' · ')
           }
           throw new Error([detail, invokeError.message].filter(Boolean).join(' — '))
         }
-        if (data?.error) throw new Error([data.code, data.error, data.status ? 'HTTP ' + data.status : ''].filter(Boolean).join(' — '))
+        if (data?.error) throw new Error([data.code, data.error, data.status ? 'HTTP ' + data.status : '', data.model ? 'Modelo: ' + data.model : '', data.finishReason ? 'Finalización: ' + data.finishReason : '', data.responsePreview ? 'Respuesta: ' + data.responsePreview : ''].filter(Boolean).join(' — '))
         const received = Array.isArray(data?.products) ? data.products as Suggestion[] : []
         if (received.length !== batch.length) throw new Error('Gemini respondió con ' + received.length + ' de ' + batch.length + ' productos. Revisa la configuración de la función y vuelve a intentarlo.')
         all.push(...received)
