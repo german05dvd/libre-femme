@@ -76,7 +76,7 @@ export function parseSheinCart(headersInput: string[], rows: string[][]): SheinI
   const linkCol = getColumn(headers, ['link', 'url'])
   const priceCol = headers.findIndex((value, index) => normalize(value) === 'price' && index + 1 < headers.length)
   const numericPriceCol = priceCol >= 0 ? priceCol + 1 : headers.findIndex(value => normalize(value) === 'amount')
-  const dataRows = rows.slice(headerAt + 1)
+  const dataRows = rows
   const output: SheinImportRow[] = []
   for (let index = 0; index < dataRows.length; index++) {
     const row = dataRows[index]
