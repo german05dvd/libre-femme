@@ -39,6 +39,8 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const matched = rows.filter(row => Boolean(mapping[row.rowNumber]))
 
   async function readFile(file: File) {
+    if (!supabase) { setError('Supabase no está configurado.'); return }
+    if (file.size > 20 * 1024 * 1024) { setError('El Excel supera el límite de 20 MB.'); return }
     setBusy('read'); setError(''); setMessage(''); setAiError(''); setQuantityConfirmed(false)
     try {
       const data = await parseXlsx(file)
@@ -46,10 +48,12 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       setRows(parsed)
       setFileName(file.name)
       const next: Record<string, string> = {}
-      const { data: productLinks } = await supabase!.from('supplier_product_sources')
+      const { data: productLinks, error: productLinksError } = await supabase.from('supplier_product_sources')
         .select('external_product_id,product_id,normalized_title,suggested_category,ai_metadata').eq('supplier', 'shein')
-      const { data: variantLinks } = await supabase!.from('supplier_variant_sources')
+      if (productLinksError) throw productLinksError
+      const { data: variantLinks, error: variantLinksError } = await supabase.from('supplier_variant_sources')
         .select('external_product_id,attribute_fingerprint,variant_id').eq('supplier', 'shein')
+      if (variantLinksError) throw variantLinksError
       const previousSuggestions: Record<string, Suggestion> = {}
       for (const source of productLinks ?? []) {
         if (source.normalized_title) {
