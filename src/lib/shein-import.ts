@@ -61,14 +61,12 @@ function getColumn(headers: string[], names: string[]) {
   return headers.findIndex(header => names.includes(normalize(header).replace(/[^a-z0-9]/g, '')))
 }
 export function parseSheinCart(headersInput: string[], rows: string[][]): SheinImportRow[] {
-  const headerAt = headersInput.findIndex((value, index) => {
-    const normalized = headersInput.map(item => normalize(item).replace(/[^a-z0-9]/g, ''))
-    return normalized.includes('id') && normalized.includes('title') && normalized.includes('quantity')
-      && normalized.includes('currency') && normalized.includes('skudata') && normalized.includes('link')
-      && index === normalized.indexOf('id')
-  })
-  const headers = headerAt >= 0 ? headersInput : []
-  if (!headers.length) throw new Error('No encuentro las columnas ID, Title, Quantity, Currency, SKU Data y Link del Excel de Share-A-Cart.')
+  const normalizedHeaders = headersInput.map(item => normalize(item).replace(/[^a-z0-9]/g, ''))
+  const requiredHeaders = ['id', 'title', 'quantity', 'currency', 'skudata', 'link']
+  if (!requiredHeaders.every(header => normalizedHeaders.includes(header))) {
+    throw new Error('No encuentro las columnas ID, Title, Quantity, Currency, SKU Data y Link del Excel de Share-A-Cart.')
+  }
+  const headers = headersInput
   const idCol = getColumn(headers, ['id'])
   const titleCol = getColumn(headers, ['title'])
   const quantityCol = getColumn(headers, ['quantity', 'qty'])
@@ -89,7 +87,7 @@ export function parseSheinCart(headersInput: string[], rows: string[][]): SheinI
     const currency = String(row[currencyCol] ?? 'USD').trim().toUpperCase()
     const warnings: string[] = []
     if (!Number.isInteger(rawQuantity) || rawQuantity < 1) warnings.push('Cantidad no válida; revisar antes de registrar.')
-    if (!Number.isFinite(rawPrice) || rawPrice < 0) warnings.push('Precio no válido.')
+    if (!rawPriceText || !Number.isFinite(rawPrice) || rawPrice < 0) warnings.push('Precio no válido.')
     if (currency !== 'USD') warnings.push('Moneda distinta de USD; no se convierte automáticamente.')
     if (rawQuantity === 1) warnings.push('Cantidad exportada como 1: confirmar cantidad real.')
     const skuData = extractSkuData(String(row[skuCol] ?? ''))
@@ -101,11 +99,11 @@ export function parseSheinCart(headersInput: string[], rows: string[][]): SheinI
     if (!skuData.sourceSku) warnings.push('SHEIN no proporcionó SKU identificable.')
     output.push({
       externalProductId, originalTitle, quantity: Number.isInteger(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1,
-      priceUsd: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0,
-      landedUnitCostUsd: currency === 'USD' && Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 1.08 * 100) / 100 : 0,
+      priceUsd: rawPriceText && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0,
+      landedUnitCostUsd: currency === 'USD' && rawPriceText && Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 1.08 * 100) / 100 : 0,
       currency, sourceSku: skuData.sourceSku, skuDataRaw: String(row[skuCol] ?? ''), sizeRaw: skuData.sizeRaw,
       sizeNormalized: normalizeSize(skuData.sizeRaw), attributes: skuData.attributes,
-      sourceUrl, rowNumber: index + headerAt + 2, warnings,
+      sourceUrl, rowNumber: index + 1, warnings,
     })
   }
   if (!output.length) throw new Error('El Excel tiene cabeceras reconocibles, pero no contiene líneas de productos válidas.')
