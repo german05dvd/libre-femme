@@ -280,8 +280,9 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       <div className="shein-draft-section">
         <div className="erp-picker-variant-head"><strong>Productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} por crear</span></div>
         <p>Gemini asigna automáticamente el nombre comercial y la categoría. Los productos nuevos se crearán como borradores ocultos.</p>
-        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy !== '' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear productos nuevos'}</button>
+        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy !== '' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber]))) || groups.some(group => !sourceProductIds[group.externalProductId] && !suggestions[group.externalProductId])}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear productos nuevos'}</button>
       </div>
+      <div className="erp-picker-variant-head"><strong>Variantes de la entrada</strong><span>Revisa cantidades y vincula lo que ya existe en LIBRE</span></div>
       <div className="erp-table-wrap">
         <table className="erp-data-table shein-import-table">
           <thead><tr><th>Producto</th><th>Variante</th><th>Cantidad</th><th>Coste</th><th>Vincular con LIBRE</th></tr></thead>
