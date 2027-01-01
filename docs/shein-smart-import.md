@@ -32,4 +32,4 @@ El acceso gratuito a Gemini depende del modelo, región, disponibilidad y límit
 - Los títulos SHEIN se tratan como datos no confiables en el prompt de Gemini.
 - La IA solo sugiere nombre, categoría y atributos explícitos. La interfaz permite revisar/editar los nombres y categorías antes de crear productos draft; no publica productos ni registra inventario automáticamente.
 - Cantidad, peso, precio de venta y fotografías deben revisarse en el flujo de recepción.
-- Los borradores nuevos se crean sin precio de venta ni peso real (precio 0, peso NULL), quedan ocultos y no se pueden recibir hasta completar peso, precio de venta y fotos por SKU. Las asociaciones SHEIN quedan guardadas para siguientes carritos.
+- Los borradores nuevos se crean sin precio de venta ni peso real (precio 0, peso NULL), quedan ocultos y no se pueden recibir hasta completar peso, precio de venta y fotos por SKU. Al registrar la entrada, el precio de venta y el peso revisados se guardan también en la variante dentro de la misma transacción. Las asociaciones SHEIN quedan guardadas para siguientes carritos.
