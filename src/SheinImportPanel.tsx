@@ -3,11 +3,11 @@ import { parseXlsx } from './lib/entry-import'
 import { groupSheinProducts, parseSheinCart, type SheinImportRow } from './lib/shein-import'
 import { supabase } from './lib/supabase'
 
-type ImportVariant = { id: string; product_id: string; sku: string; color: string | null; size: string | null; products: { name: string } | null }
+type ImportVariant = { id: string; product_id: string; sku: string; color: string | null; color_hex?: string | null; size: string | null; sale_price: number; weight_lb: number | null; is_active: boolean; products: { id?: string; name: string; slug?: string; category?: string | null; description?: string | null; status?: string } | null }
 type Suggestion = { externalProductId: string; suggestedName: string; suggestedCategory: string; description: string; productType: string; attributes: Record<string, string>; confidence: number }
 type Props = {
   variants: ImportVariant[]
-  onImport: (rows: Array<{ row: SheinImportRow; variantId: string }>) => void
+  onImport: (rows: Array<{ row: SheinImportRow; variant: ImportVariant }>) => void
   onClose: () => void
 }
 const fingerprint = (row: SheinImportRow) => row.attributes.length
@@ -22,6 +22,9 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   const [rows, setRows] = useState<SheinImportRow[]>([])
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({})
+  const [sourceProductIds, setSourceProductIds] = useState<Record<string, string>>({})
+  const [draftNames, setDraftNames] = useState<Record<string, string>>({})
+  const [draftCategories, setDraftCategories] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -57,6 +60,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         }
       }
       setSuggestions(previousSuggestions)
+      const linkedProducts: Record<string, string> = {}
+      for (const source of productLinks ?? []) if (source.product_id) linkedProducts[source.external_product_id] = source.product_id
+      setSourceProductIds(linkedProducts)
+      setDraftNames(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedName ?? row.originalTitle.slice(0, 58)])))
+      setDraftCategories(Object.fromEntries(parsed.map(row => [row.externalProductId, previousSuggestions[row.externalProductId]?.suggestedCategory ?? 'Otros'])))
       for (const row of parsed) {
         const exact = (variantLinks ?? []).find(link => link.external_product_id === row.externalProductId
           && link.attribute_fingerprint === fingerprint(row) && link.variant_id)
@@ -102,6 +110,70 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     } finally { setBusy('') }
   }
 
+  async function createDraftProducts() {
+    if (!supabase || !rows.length) return
+    const pending = groups.filter(group => !sourceProductIds[group.externalProductId])
+    if (!pending.length) { setMessage('Todos los productos ya están vinculados a productos LIBRE. Vincula las variantes pendientes en la tabla.'); return }
+    setBusy('create-drafts'); setError('')
+    const createdRows: Array<{ row: SheinImportRow; variant: ImportVariant }> = []
+    const usedNames = new Set(variants.map(variant => variant.products?.name?.trim().toLocaleLowerCase()).filter(Boolean) as string[])
+    try {
+      for (const group of pending) {
+        const suggested = suggestions[group.externalProductId]
+        let name = (draftNames[group.externalProductId] || suggested?.suggestedName || group.originalTitle.slice(0, 58)).trim()
+        if (!name) name = 'Producto SHEIN ' + group.externalProductId
+        if (usedNames.has(name.toLocaleLowerCase())) name = name + ' ' + group.externalProductId.slice(-4)
+        usedNames.add(name.toLocaleLowerCase())
+        const uniqueRows = [...new Map(group.rows.map(row => [fingerprint(row), row])).values()]
+        const sizeCounts = new Map<string, number>()
+        uniqueRows.forEach(row => { const key = row.sizeNormalized ?? ''; sizeCounts.set(key, (sizeCounts.get(key) ?? 0) + 1) })
+        const definitions = uniqueRows.map((row, index) => ({
+          row,
+          color: (sizeCounts.get(row.sizeNormalized ?? '') ?? 0) > 1 || (!row.sizeNormalized && uniqueRows.length > 1) ? 'Pendiente SHEIN ' + String(index + 1) : null,
+          size: row.sizeNormalized,
+        }))
+        const slug = name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + group.externalProductId.slice(-5)
+        const description = [suggested?.description, 'Borrador importado de SHEIN. Revisar color, talla, precio de venta, peso y fotografías antes de publicar.'].filter(Boolean).join(' ')
+        const { data: productId, error: createError } = await supabase.rpc('create_catalog_product', {
+          p_name: name, p_slug: slug, p_category: draftCategories[group.externalProductId] || suggested?.suggestedCategory || 'Otros',
+          p_description: description,
+          p_variants: definitions.map(definition => ({ color: definition.color, color_hex: null, size: definition.size, sale_price: 0, weight_lb: null, is_active: true })),
+        })
+        if (createError || !productId) throw new Error('No se pudo crear ' + name + ': ' + (createError?.message ?? 'sin respuesta'))
+        const { error: sourceError } = await supabase.rpc('link_shein_source_product', {
+          p_external_product_id: group.externalProductId, p_original_title: group.originalTitle, p_source_url: group.sourceUrl,
+          p_product_id: productId, p_normalized_title: name, p_suggested_category: draftCategories[group.externalProductId] || suggested?.suggestedCategory || 'Otros',
+          p_ai_metadata: suggested ? { description: suggested.description, productType: suggested.productType, attributes: suggested.attributes, confidence: suggested.confidence } : {},
+        })
+        if (sourceError) throw sourceError
+        const { data: productVariants, error: variantsError } = await supabase.from('product_variants')
+          .select('id,product_id,sku,color,color_hex,size,sale_price,weight_lb,is_active,products(id,name,slug,category,description,status)')
+          .eq('product_id', productId)
+        if (variantsError) throw variantsError
+        for (const definition of definitions) {
+          const variant = (productVariants ?? []).find(item => item.color === definition.color && item.size === definition.size) as ImportVariant | undefined
+          if (!variant) throw new Error('Se creó el borrador ' + name + ', pero no se pudo recuperar una de sus variantes. Actualiza la pantalla y vuelve a importar.')
+          const { error: linkError } = await supabase.rpc('link_shein_source_variant', {
+            p_external_product_id: group.externalProductId, p_attribute_fingerprint: fingerprint(definition.row), p_variant_id: variant.id,
+            p_external_sku: definition.row.sourceSku, p_raw_sku_data: definition.row.skuDataRaw,
+            p_raw_size: definition.row.sizeRaw, p_normalized_size: definition.row.sizeNormalized,
+          })
+          if (linkError) throw linkError
+          for (const row of group.rows.filter(item => fingerprint(item) === fingerprint(definition.row) && item.currency === 'USD')) {
+            createdRows.push({ row, variant })
+          }
+        }
+      }
+      if (createdRows.length) {
+        onImport(createdRows)
+        setMessage(createdRows.length + ' línea(s) añadidas. Se crearon productos en borrador; revisa precios de venta, pesos y fotos antes de registrar o publicar.')
+        onClose()
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudieron crear los borradores SHEIN.')
+    } finally { setBusy('') }
+  }
+
   async function saveMappingsAndImport() {
     if (!supabase) return
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD')
@@ -138,7 +210,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         }
       }
       if (selected.length) {
-        onImport(selected.map(row => ({ row, variantId: mapping[row.rowNumber] })))
+        onImport(selected.map(row => ({ row, variant: variants.find(item => item.id === mapping[row.rowNumber])! })))
         onClose()
       } else {
         setMessage('Memoria SHEIN guardada. Crea los productos y variantes nuevos con el flujo habitual y vuelve a importar para vincularlos.')
