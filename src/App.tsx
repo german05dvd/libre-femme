@@ -736,8 +736,9 @@ function App() {
               const sizes = [...new Set(product.variants.map((variant) => variant.size).filter((size): size is string => Boolean(size)))]
               const visualColor = (selectedVariant.color ?? fallbackColors[index % fallbackColors.length]).toLowerCase().replace(/[^a-z]/g, '')
               return <article className="product-card" key={product.id} style={{ animationDelay: `${index * 65}ms` }}>
-                <div className={`product-art product-art-${visualColor}`} role="button" tabIndex={0} aria-label={`Ver detalles de ${product.name}`} onClick={() => openProduct(product)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openProduct(product) } }}>
-                  <span className="product-number">{String(index + 1).padStart(2, '0')}</span>
+                <div className={`product-art product-art-${visualColor}`}>
+                  <button className="product-art-open" type="button" aria-label={`Ver detalles de ${product.name}`} onClick={() => openProduct(product)} />
+                  <span className="product-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                   {(() => { const gallery = getProductGallery(product, selectedVariant); return gallery.length > 0 ? <>
                     <img className="catalog-product-image" src={gallery[(selectedProductImages[product.id] ?? 0) % gallery.length].url} alt={gallery[(selectedProductImages[product.id] ?? 0) % gallery.length].alt} loading="lazy" />
                     {gallery.length > 1 && <div className="product-gallery-arrows" onClick={(event) => event.stopPropagation()} aria-label={`Fotografías de ${product.name}`}>
@@ -745,7 +746,6 @@ function App() {
                       <button type="button" aria-label="Fotografía siguiente" onClick={() => setSelectedProductImages(current => ({ ...current, [product.id]: ((current[product.id] ?? 0) + 1) % gallery.length }))}>›</button>
                     </div>}
                   </> : <div className="garment-shape" aria-hidden="true"><span /></div> })()}
-                  <button className="quick-add" type="button" onClick={(event) => { event.stopPropagation(); addToCart(product) }} aria-label={`Añadir ${product.name} a la bolsa`}>+ Añadir</button>
                 </div>
                 <div className="product-info"><div><h3><a className="product-title-link" href={'/producto/' + slugifyCategory(product.slug) + '/'} onClick={(event) => { event.preventDefault(); openProduct(product) }}>{product.name}</a></h3><p className="product-description-preview">{product.description}</p></div><span className="product-price">{formatPrice(selectedVariant.sale_price)}</span></div>
                 <div className="product-options">
