@@ -115,7 +115,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const productId = mappedProducts[0] ?? null
         const suggestion = suggestions[group.externalProductId]
         const { error: productError } = await supabase.rpc('link_shein_source_product', {
-          p_external_product_id: row.externalProductId,
+          p_external_product_id: group.externalProductId,
           p_original_title: group.originalTitle,
           p_source_url: group.sourceUrl,
           p_product_id: productId,
@@ -137,11 +137,12 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           if (variantError) throw variantError
         }
       }
-      if (selected.length) onImport(selected.map(row => ({ row, variantId: mapping[row.rowNumber] })))
-      setMessage(selected.length
-        ? selected.length + ' línea(s) añadidas a la entrada. Los vínculos SHEIN quedaron guardados para próximas importaciones.'
-        : 'Memoria SHEIN guardada. Crea los productos y variantes nuevos con el flujo habitual y vuelve a importar para vincularlos.')
-      onClose()
+      if (selected.length) {
+        onImport(selected.map(row => ({ row, variantId: mapping[row.rowNumber] })))
+        onClose()
+      } else {
+        setMessage('Memoria SHEIN guardada. Crea los productos y variantes nuevos con el flujo habitual y vuelve a importar para vincularlos.')
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los vínculos SHEIN.')
     } finally { setBusy('') }
