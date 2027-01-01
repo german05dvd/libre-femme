@@ -615,7 +615,7 @@ function App() {
   }, [selectedProduct])
 
   const addToCart = (product: Product) => {
-    const variantId = selectedVariants[product.id] ?? product.variants[0]?.id
+    const variantId = selectedVariants[product.id] ?? product.variants.find((variant) => variant.is_available)?.id ?? product.variants[0]?.id
     const variant = product.variants.find((item) => item.id === variantId)
     if (!variant) {
       setCartNotice('Esta pieza no tiene variantes disponibles para consulta.')
