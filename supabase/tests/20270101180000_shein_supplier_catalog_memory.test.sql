@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 select has_table('public', 'supplier_product_sources', 'SHEIN product identity table exists');
 select has_table('public', 'supplier_variant_sources', 'SHEIN variant identity table exists');
@@ -18,6 +18,11 @@ select ok(
 select ok(
   has_function_privilege('authenticated', 'public.link_shein_source_product(text,text,text,uuid,text,text,jsonb)', 'EXECUTE'),
   'Authenticated role can call the guarded product-link RPC'
+);
+
+select ok(
+  position('sale_price = (item_record->>''unit_sale_price'')::numeric' in pg_get_functiondef('public.register_purchase_receipt(uuid,date,text,jsonb)'::regprocedure)) > 0,
+  'Receipt registration persists the reviewed sale price on the current variant'
 );
 
 select * from finish();
