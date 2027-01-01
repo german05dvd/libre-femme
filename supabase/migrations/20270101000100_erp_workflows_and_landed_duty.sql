@@ -75,10 +75,6 @@ as $$
 declare
   parent_purchase_id uuid;
   parent_status text;
-  allow_revaluation boolean := coalesce(
-    current_setting('app.allow_received_purchase_cost_update', true),
-    'off'
-  ) = 'on';
 begin
   if tg_op = 'UPDATE' and new.purchase_id is distinct from old.purchase_id then
     raise exception 'A purchase item cannot be moved to another purchase';
@@ -101,8 +97,17 @@ begin
 
   if parent_status = 'received'
      and tg_op = 'UPDATE'
-     and allow_revaluation
-     and (to_jsonb(new) - 'allocated_cost_usd') = (to_jsonb(old) - 'allocated_cost_usd') then
+     and current_setting('app.allow_received_purchase_cost_update', true) = 'on'
+     and new.id = old.id
+     and new.purchase_id = old.purchase_id
+     and new.variant_id = old.variant_id
+     and new.quantity = old.quantity
+     and new.unit_cost = old.unit_cost
+     and new.line_total = old.line_total
+     and new.created_at = old.created_at
+     and new.unit_sale_price_usd is not distinct from old.unit_sale_price_usd
+     and new.weight_lb_snapshot is not distinct from old.weight_lb_snapshot
+     and new.allocated_cost_usd >= old.allocated_cost_usd then
     return new;
   end if;
 
