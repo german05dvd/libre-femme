@@ -230,7 +230,7 @@ export default function AdminEntriesERP() {
   }
   const lineErrors = lines.filter(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
-    || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) < 0
+    || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) <= 0
     || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
   const missingPhotos = lines.filter(line => !imageStatus(line).ok).length
   const canRegister = lines.length > 0 && lineErrors.length === 0 && missingPhotos === 0 && Boolean(purchaseDate)
@@ -302,9 +302,9 @@ export default function AdminEntriesERP() {
     const weight = Number(duplicateWeight)
     const price = Number(duplicatePrice)
     const quantity = Number(duplicateQuantity)
-    if (!base || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(price) || price < 0
+    if (!base || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(price) || price <= 0
       || !Number.isInteger(quantity) || quantity < 1) {
-      setError('Comprueba precio, peso en libras y cantidad de la nueva variante.')
+      setError('Comprueba precio de venta positivo, peso en libras y cantidad de la nueva variante.')
       return
     }
     setBusy('duplicate')
@@ -348,7 +348,7 @@ export default function AdminEntriesERP() {
     const cost = Number(editCost)
     if (!Number.isFinite(price) || price < 0 || !Number.isFinite(weight) || weight <= 0
       || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(cost) || cost < 0) {
-      setError('Comprueba precio, coste, cantidad y peso en libras.')
+      setError('Comprueba precio de venta positivo, coste, cantidad y peso en libras.')
       return
     }
     setBusy('edit')
@@ -390,8 +390,8 @@ export default function AdminEntriesERP() {
       (sizes.length ? sizes : ['']).map(size => ({ color, size })))
     const price = Number(newSalePrice)
     const weight = Number(newWeight)
-    if (!productName.trim() || !Number.isFinite(price) || price < 0 || !Number.isFinite(weight) || weight <= 0 || !combinations.length) {
-      setError('Completa nombre, precio, peso en libras y al menos una combinación.')
+    if (!productName.trim() || !Number.isFinite(price) || price <= 0 || !Number.isFinite(weight) || weight <= 0 || !combinations.length) {
+      setError('Completa nombre, precio de venta positivo, peso en libras y al menos una combinación.')
       return
     }
     setBusy('create-product')
