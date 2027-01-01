@@ -2470,3 +2470,31 @@ html { scroll-padding-top: 24px; }
 }
 .product-number { pointer-events: none; }
 .product-gallery-arrows { z-index: 3; }
+
+
+.cart-feedback {
+  display: flex;
+  flex: 1;
+  min-height: 240px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 14px;
+  text-align: center;
+}
+.cart-feedback-mark { color: var(--clay); font-size: 28px; }
+.cart-feedback h3 {
+  margin: 15px 0 7px;
+  color: var(--chocolate);
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+}
+.cart-feedback p {
+  max-width: 300px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
