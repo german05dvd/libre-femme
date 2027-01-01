@@ -39,7 +39,7 @@ export function useAdminAccess() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return
       setSession(next)
-      if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+      if (event === 'SIGNED_OUT') {
         try {
           for (let index = sessionStorage.length - 1; index >= 0; index--) {
             const key = sessionStorage.key(index)
@@ -63,7 +63,8 @@ export function useAdminAccess() {
   useEffect(() => {
     let active = true
     const userId = session?.user?.id
-    if (!userId || !supabase) return
+    const client = supabase
+    if (!userId || !client) return
     if (readAdminCache(userId)) {
       void Promise.resolve().then(() => {
         if (!active) return
@@ -75,7 +76,7 @@ export function useAdminAccess() {
     void Promise.resolve().then(async () => {
       if (!active) return
       setAuthorizationLoading(true)
-      const { data, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+      const { data, error } = await client.from('profiles').select('role').eq('id', userId).maybeSingle()
       if (!active) return
       const isAdmin = !error && data?.role === 'admin'
       writeAdminCache(userId, isAdmin)
