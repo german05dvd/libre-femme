@@ -34,7 +34,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Apply non-breaking security fixes
-        run: npm audit fix
+        run: npm audit fix --no-fund
       - name: Require a clean dependency audit
         run: npm audit --audit-level=moderate
       - name: Lint
