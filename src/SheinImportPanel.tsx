@@ -173,10 +173,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     }
   }
 
-  async function createDraftProducts() {
-    if (!supabase || !rows.length) return
+  async function createDraftProducts(): Promise<boolean> {
+    if (!supabase || !rows.length) return false
     const pending = groups.filter(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))
-    if (!pending.length) { setMessage('Todos los productos ya están vinculados a productos LIBRE. Vincula las variantes pendientes en la tabla.'); return }
+    if (!pending.length) return true
+    if (pending.some(group => !suggestions[group.externalProductId])) { setError('Gemini debe terminar de normalizar los nombres antes de crear los productos nuevos. Reintenta Gemini y vuelve a intentarlo.'); return false }
     setBusy('create-drafts'); setError('')
     const createdRows: Array<{ row: SheinImportRow; variant: ImportVariant }> = []
     const usedNames = new Set(variants.map(variant => variant.products?.name?.trim().toLocaleLowerCase()).filter(Boolean) as string[])
@@ -238,13 +239,15 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         setMessage(createdRows.length + ' línea(s) añadidas. Se crearon productos en borrador; revisa precios de venta, pesos y fotos antes de registrar o publicar.')
         onClose()
       }
+      return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron crear los borradores SHEIN.')
+      return false
     } finally { setBusy('') }
   }
 
-  async function saveMappingsAndImport() {
-    if (!supabase) return
+  async function saveMappingsAndImport(): Promise<boolean> {
+    if (!supabase) return false
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))
     setBusy('save'); setError('')
     const newlyLinkedProducts: Record<string, string> = {}
@@ -285,12 +288,20 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       if (selected.length) {
         onImport(selected.map(row => ({ row, variant: variants.find(item => item.id === mapping[row.rowNumber])! })))
         setMapping({})
-      } else {
-        setMessage('Memoria SHEIN guardada. Puedes crear ahora los borradores de los productos nuevos que siguen sin vincular.')
       }
+      return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los vínculos SHEIN.')
+      return false
     } finally { setBusy('') }
+  }
+
+  async function importIntoEntry() {
+    if (busy) return
+    const linked = await saveMappingsAndImport()
+    if (!linked) return
+    const created = await createDraftProducts()
+    if (created) onClose()
   }
 
   return <section className="erp-picker shein-import-panel" aria-label="Importar Excel de SHEIN">
@@ -303,12 +314,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     {message && <p className="erp-inline-note" role="status">{message}</p>}
     {rows.length > 0 && <>
       <div className="shein-draft-section">
-        <div className="erp-picker-variant-head"><strong>Productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} por crear</span></div>
-        <p>Gemini asigna automáticamente el nombre comercial y la categoría. Los productos nuevos se crearán como borradores ocultos.</p>
-        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy !== '' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber]))) || groups.some(group => !sourceProductIds[group.externalProductId] && !suggestions[group.externalProductId])}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear productos nuevos'}</button>
+        <p>Gemini prepara los nombres y categorías. Los productos que aún no existen en LIBRE se crearán automáticamente como borradores; las líneas se añadirán a la tabla habitual de recepción.</p>
       </div>
-      <div className="erp-picker-variant-head"><strong>Variantes de la entrada</strong><span>Revisa cantidades y vincula lo que ya existe en LIBRE</span></div>
-      <div className="erp-table-wrap">
+      <details className="shein-advanced-review">
+        <summary>Revisión avanzada (opcional): nombres, cantidades y vínculos</summary>
+        <div className="erp-table-wrap">
         <table className="erp-data-table shein-import-table">
           <thead><tr><th>Producto</th><th>Variante</th><th>Cantidad</th><th>Coste</th><th>Vincular con LIBRE</th></tr></thead>
           <tbody>{rows.map(row => {
@@ -322,8 +332,14 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
             </tr>
           })}</tbody>
         </table>
+        </div>
+      </details>
+      <div className="erp-picker-footer">
+        <span>{rows.length} líneas listas · {groups.length} productos SHEIN</span>
+        <button type="button" className="erp-button primary" onClick={() => void importIntoEntry()} disabled={busy !== '' || Boolean(aiError) || groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])) && !suggestions[group.externalProductId])}>
+          {busy === 'save' || busy === 'create-drafts' ? 'Preparando entrada…' : 'Añadir a la entrada'}
+        </button>
       </div>
-      <div className="erp-picker-footer"><span>{matched.length} de {rows.length} líneas vinculadas</span><button type="button" className="erp-button primary" onClick={() => void saveMappingsAndImport()} disabled={busy !== ''}>{busy === 'save' ? 'Guardando…' : matched.some(row => row.currency === 'USD') ? 'Guardar vínculos y añadir a entrada' : 'Guardar vínculos'}</button></div>
     </>}
   </section>
 }
