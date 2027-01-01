@@ -297,7 +297,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
             <label>Categoría<input value={draftCategories[group.externalProductId] ?? 'Otros'} onChange={event => setDraftCategories(current => ({ ...current, [group.externalProductId]: event.target.value }))} disabled={linked}/></label>
           </article>
         })}</div>
-        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy === 'create-drafts' || !groups.some(group => !sourceProductIds[group.externalProductId])}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear borradores y añadir variantes a la entrada'}</button>
+        <button type="button" className="erp-button secondary" onClick={() => void createDraftProducts()} disabled={busy === 'create-drafts' || !groups.some(group => !sourceProductIds[group.externalProductId] && !group.rows.some(row => Boolean(mapping[row.rowNumber])))}>{busy === 'create-drafts' ? 'Creando borradores…' : 'Crear borradores y añadir variantes a la entrada'}</button>
       </section>
       <div className="erp-table-wrap">
         <table className="erp-data-table shein-import-table">
