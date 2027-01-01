@@ -690,7 +690,7 @@ export default function AdminEntriesERP() {
           </div>
         </section>
         <div className="erp-form-footer"><span>{missingPhotos > 0 ? missingPhotos + ' variante(s) necesitan una foto específica por SKU.' : canRegister ? 'Todo listo para registrar la recepción.' : 'Completa las filas pendientes para activar el registro.'}</span><button type="button" className="erp-button primary large" disabled={!canRegister || busy === 'register'} onClick={() => void registerEntry()}>{busy === 'register' ? 'Registrando…' : 'Registrar entrada y actualizar inventario'}</button></div>
-      </form>
+      </div>
 
       <section className="erp-card erp-history">
         <button type="button" className="erp-history-toggle" onClick={() => setHistoryOpen(value => !value)}><div><span className="erp-eyebrow">HISTORIAL</span><h2>Entradas registradas</h2></div><span>{historyOpen ? 'Ocultar' : 'Ver historial'} ↗</span></button>
