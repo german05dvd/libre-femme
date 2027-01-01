@@ -220,13 +220,14 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const mappedProducts = [...new Set(selectedGroupRows.map(row => variants.find(item => item.id === mapping[row.rowNumber])?.product_id).filter(Boolean))]
         if (mappedProducts.length > 1) throw new Error('El producto SHEIN ' + group.externalProductId + ' está vinculado a más de un producto LIBRE. Corrige sus asociaciones.')
         const productId = mappedProducts[0] ?? null
+        const linkedVariant = selectedGroupRows.map(row => variants.find(item => item.id === mapping[row.rowNumber])).find(item => item !== undefined)
         const suggestion = suggestions[group.externalProductId]
         const { error: productError } = await supabase.rpc('link_shein_source_product', {
           p_external_product_id: group.externalProductId,
           p_original_title: group.originalTitle,
           p_source_url: group.sourceUrl,
           p_product_id: productId,
-          p_normalized_title: suggestion?.suggestedName ?? null,
+          p_normalized_title: linkedVariant?.products?.name ?? suggestion?.suggestedName ?? null,
           p_suggested_category: suggestion?.suggestedCategory ?? null,
           p_ai_metadata: suggestion ? { description: suggestion.description, productType: suggestion.productType, attributes: suggestion.attributes, confidence: suggestion.confidence } : {},
         })
