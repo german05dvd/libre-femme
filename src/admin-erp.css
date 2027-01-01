@@ -127,9 +127,13 @@
 .erp-picker-head p { margin:0; color:var(--admin-muted); font-size:10px; line-height:1.5; }
 .erp-picker-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:7px; margin:10px 0 13px; }
 .erp-picker-product {
-  display:grid; justify-items:start; gap:4px; min-width:0; padding:10px 11px;
-  border:1px solid var(--admin-border); border-radius:8px; color:var(--admin-text); background:var(--admin-panel); cursor:pointer; text-align:left;
+  display:grid; grid-template-columns:40px minmax(0,1fr); align-items:center; gap:9px;
+  min-width:0; padding:9px 10px; border:1px solid var(--admin-border);
+  border-radius:8px; color:var(--admin-text); background:var(--admin-panel); cursor:pointer; text-align:left;
 }
+.erp-picker-product img { width:40px; height:44px; border-radius:6px; object-fit:cover; background:#30363e; }
+.erp-picker-product > span { grid-column:1/-1; display:grid; gap:4px; min-width:0; }
+.erp-picker-product img + span { grid-column:2; }
 .erp-picker-product strong { font-size:10px; font-weight:700; }
 .erp-picker-product small { color:var(--admin-subtle); font-size:9px; }
 .erp-picker-product.active { border-color:rgba(54,168,255,.55); background:var(--admin-accent-soft); }
