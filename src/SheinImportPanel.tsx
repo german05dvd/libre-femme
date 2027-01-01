@@ -15,9 +15,9 @@ const fingerprint = (row: SheinImportRow) => row.attributes.length
   : row.sourceSku ? 'sku:' + row.sourceSku.toLowerCase() + '|size:' + (row.sizeNormalized ?? '').toLowerCase()
     : row.sizeNormalized ? 'size:' + row.sizeNormalized.toLowerCase() : 'unresolved:' + row.rowNumber
 const fallbackName = (title: string) => {
-  const cleaned = title.replace(/\\bSHEIN\\b/gi, '').replace(/\\s+/g, ' ').split(/[,.!?]/)[0].trim()
+  const cleaned = title.replace(/\bSHEIN\b/gi, '').replace(/\s+/g, ' ').split(/[,.!?]/)[0].trim()
   if (cleaned.length <= 56) return cleaned
-  return cleaned.slice(0, 56).replace(/\\s+\\S*$/, '').trim()
+  return cleaned.slice(0, 56).replace(/\s+\S*$/, '').trim()
 }
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
 
