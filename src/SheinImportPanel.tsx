@@ -250,6 +250,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       setSourceProductIds(current => ({ ...current, ...newlyLinkedProducts }))
       if (selected.length) {
         onImport(selected.map(row => ({ row, variant: variants.find(item => item.id === mapping[row.rowNumber])! })))
+        setMapping({})
       } else {
         setMessage('Memoria SHEIN guardada. Puedes crear ahora los borradores de los productos nuevos que siguen sin vincular.')
       }
@@ -286,6 +287,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
       <section className="shein-draft-section">
         <div className="erp-picker-variant-head"><strong>Preparar productos nuevos</strong><span>{groups.filter(group => !sourceProductIds[group.externalProductId]).length} sin vincular</span></div>
         <p>Los borradores se crean ocultos, con precio de venta $0 y peso pendiente. No se publican ni se registra inventario hasta que completes la revisión.</p>
+        <p>Si el carrito mezcla productos que ya existen y productos nuevos, guarda primero los vínculos existentes; después crea los borradores restantes.</p>
         <div className="shein-draft-grid">{groups.map(group => {
           const linked = Boolean(sourceProductIds[group.externalProductId])
           const suggestion = suggestions[group.externalProductId]
