@@ -93,6 +93,7 @@ export default function AdminSalesERP() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const saleRequestId = useRef(crypto.randomUUID())
+  const saleFingerprint = useRef('')
   const returnRequestIds = useRef<Record<string, { id: string; fingerprint: string }>>({})
 
   const load = useCallback(async () => {
@@ -202,9 +203,13 @@ export default function AdminSalesERP() {
     setBusy('sale')
     setError('')
     setNotice('')
+    const soldAt = new Date(saleDateTime).toISOString()
+    const fingerprint = JSON.stringify({ soldAt, notes: saleNotes.trim() || null, items })
+    if (saleFingerprint.current && saleFingerprint.current !== fingerprint) saleRequestId.current = crypto.randomUUID()
+    saleFingerprint.current = fingerprint
     const { data, error: rpcError } = await supabase.rpc('register_sale', {
       p_request_id: saleRequestId.current,
-      p_sold_at: new Date(saleDateTime).toISOString(),
+      p_sold_at: soldAt,
       p_notes: saleNotes.trim() || null,
       p_items: items,
     })
@@ -215,6 +220,7 @@ export default function AdminSalesERP() {
     }
     setNotice('Venta registrada y stock descontado. Operación ' + String(data).slice(0, 8) + '.')
     saleRequestId.current = crypto.randomUUID()
+    saleFingerprint.current = ''
     setCart([])
     setSaleNotes('')
     setSaleDateTime(localDateTime())
