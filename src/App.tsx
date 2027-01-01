@@ -528,7 +528,7 @@ function App() {
       setSelectedProductImages((current) => {
         const next = { ...current }
         products.forEach((product) => {
-          const variant = product.variants.find((item) => item.id === selectedVariants[product.id]) ?? product.variants[0]
+          const variant = product.variants.find((item) => item.id === selectedVariants[product.id]) ?? product.variants.find((item) => item.is_available) ?? product.variants[0]
           const gallery = getProductGallery(product, variant)
           if (gallery.length > 1) next[product.id] = ((current[product.id] ?? 0) + 1) % gallery.length
         })
