@@ -83,7 +83,8 @@ export function parseSheinCart(headersInput: string[], rows: string[][]): SheinI
     const originalTitle = String(row[titleCol] ?? '').trim()
     if (!externalProductId || !originalTitle || !/^\d+$/.test(externalProductId)) continue
     const rawQuantity = Number(String(row[quantityCol] ?? '').replace(',', '.'))
-    const rawPrice = Number(String(row[numericPriceCol] ?? '').replace(/[$,\s]/g, ''))
+    const rawPriceText = String(row[numericPriceCol] ?? '').trim()
+    const rawPrice = Number(rawPriceText.replace(/[$,\s]/g, ''))
     const currency = String(row[currencyCol] ?? 'USD').trim().toUpperCase()
     const warnings: string[] = []
     if (!Number.isInteger(rawQuantity) || rawQuantity < 1) warnings.push('Cantidad no válida; revisar antes de registrar.')
