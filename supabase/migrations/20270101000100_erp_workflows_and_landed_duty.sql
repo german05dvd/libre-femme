@@ -261,6 +261,9 @@ as $$
 declare
   item_record jsonb;
   purchase_id uuid;
+  purchase_status text;
+  existing_fingerprint text;
+  request_fingerprint text;
 begin
   if not public.is_admin() then
     raise exception 'Administrator access required' using errcode = '42501';
@@ -271,6 +274,27 @@ begin
   if jsonb_typeof(p_items) is distinct from 'array'
      or jsonb_array_length(p_items) = 0 then
     raise exception 'Add at least one product variant to the entry';
+  end if;
+
+  request_fingerprint := md5(concat_ws(
+    chr(31), '', '', coalesce(p_purchase_date, current_date)::text,
+    coalesce(p_notes, ''), p_items::text, '[]'
+  ));
+  select p.id, p.status, p.entry_request_fingerprint
+  into purchase_id, purchase_status, existing_fingerprint
+  from public.purchases p
+  where p.entry_request_id = p_request_id
+  for update;
+  if purchase_id is not null then
+    if existing_fingerprint is distinct from request_fingerprint then
+      raise exception 'This request id was already used with different entry data';
+    end if;
+    if purchase_status = 'received' then
+      return purchase_id;
+    end if;
+    if purchase_status = 'cancelled' then
+      raise exception 'Cancelled entries cannot be received';
+    end if;
   end if;
 
   for item_record in select value from jsonb_array_elements(p_items)
@@ -338,6 +362,7 @@ begin
   end if;
 
   request_fingerprint := md5(concat_ws(chr(31), p_purchase_id::text, p_received_on::text, p_amount_usd::text, p_weight_lb::text));
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 0));
 
   select b.id, b.request_fingerprint
   into batch_id, existing_fingerprint
