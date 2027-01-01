@@ -67,51 +67,77 @@ Deno.serve(async (request: Request) => {
   ].join("\n\n");
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "OBJECT",
-          properties: {
-            products: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  externalProductId: { type: "STRING" },
-                  suggestedName: { type: "STRING" },
-                  suggestedCategory: { type: "STRING" },
-                  description: { type: "STRING" },
-                  productType: { type: "STRING" },
-                  attributes: { type: "OBJECT", additionalProperties: { type: "STRING" } },
-                  confidence: { type: "NUMBER" },
+  let response: Response | null = null;
+  let result: Record<string, any> = {};
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 8192,
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                products: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      externalProductId: { type: "STRING" },
+                      suggestedName: { type: "STRING" },
+                      suggestedCategory: { type: "STRING" },
+                      description: { type: "STRING" },
+                      productType: { type: "STRING" },
+                      attributes: { type: "OBJECT", additionalProperties: { type: "STRING" } },
+                      confidence: { type: "NUMBER" },
+                    },
+                    required: ["externalProductId", "suggestedName", "suggestedCategory", "description", "productType", "attributes", "confidence"],
+                  },
                 },
-                required: ["externalProductId", "suggestedName", "suggestedCategory", "description", "productType", "attributes", "confidence"],
               },
+              required: ["products"],
             },
           },
-          required: ["products"],
-        },
-      },
-    }),
-  });
-
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = result?.error?.message ?? "Gemini could not process the catalog.";
-    return json({ error: message, code: "GEMINI_REQUEST_FAILED", status: response.status }, response.status === 429 ? 429 : 502);
+        }),
+      });
+      result = await response.json().catch(() => ({}));
+    } catch (error) {
+      if (attempt === 2) return json({ error: "No se pudo conectar con Gemini: " + String(error), code: "GEMINI_NETWORK_ERROR" }, 502);
+      await new Promise((resolve) => setTimeout(resolve, 700 * (2 ** attempt)));
+      continue;
+    }
+    if (response.ok) break;
+    if (![429, 500, 503, 504].includes(response.status) || attempt === 2) {
+      const message = result?.error?.message ?? "Gemini could not process the catalog.";
+      return json({ error: message, code: "GEMINI_REQUEST_FAILED", status: response.status }, response.status === 429 ? 429 : 502);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700 * (2 ** attempt)));
   }
+
+  if (!response?.ok) return json({ error: "Gemini no respondió correctamente.", code: "GEMINI_REQUEST_FAILED" }, 502);
   const text = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") ?? "";
   try {
     const parsed = JSON.parse(text);
     if (!Array.isArray(parsed.products)) throw new Error("Missing products array");
     const allowed = new Set(products.map((item) => item.externalProductId));
-    const normalized = parsed.products.filter((item: { externalProductId?: string }) => allowed.has(item.externalProductId ?? ""));
+    const categories = new Set(["Vestidos", "Tops y blusas", "Pantalones", "Faldas", "Conjuntos", "Calzado", "Bolsos", "Accesorios", "Joyería", "Belleza", "Hogar", "Otros"]);
+    const normalized = parsed.products
+      .filter((item: { externalProductId?: string }) => allowed.has(item.externalProductId ?? ""))
+      .map((item: Record<string, any>) => ({
+        externalProductId: String(item.externalProductId),
+        suggestedName: String(item.suggestedName ?? "").trim().slice(0, 70),
+        suggestedCategory: categories.has(item.suggestedCategory) ? item.suggestedCategory : "Otros",
+        description: String(item.description ?? "").trim().slice(0, 240),
+        productType: String(item.productType ?? "").trim().slice(0, 80),
+        attributes: item.attributes && typeof item.attributes === "object" && !Array.isArray(item.attributes) ? item.attributes : {},
+        confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
+      }))
+      .filter((item: { suggestedName: string }) => item.suggestedName.length > 0);
     return json({ model: result.modelVersion ?? model, products: normalized });
   } catch {
     return json({ error: "Gemini returned a response that could not be validated as catalog JSON.", code: "INVALID_MODEL_RESPONSE" }, 502);
