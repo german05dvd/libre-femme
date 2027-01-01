@@ -6,6 +6,7 @@ export type SheinImportRow = {
   landedUnitCostUsd: number
   currency: string
   sourceSku: string | null
+  skuDataRaw: string
   sizeRaw: string | null
   sizeNormalized: string | null
   attributes: Array<{ attr_id: string; attr_value_id: string }>
@@ -101,8 +102,8 @@ export function parseSheinCart(headersInput: string[], rows: string[][]): SheinI
     output.push({
       externalProductId, originalTitle, quantity: Number.isInteger(rawQuantity) && rawQuantity > 0 ? rawQuantity : 1,
       priceUsd: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0,
-      landedUnitCostUsd: Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 1.08 * 100) / 100 : 0,
-      currency, sourceSku: skuData.sourceSku, sizeRaw: skuData.sizeRaw,
+      landedUnitCostUsd: currency === 'USD' && Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 1.08 * 100) / 100 : 0,
+      currency, sourceSku: skuData.sourceSku, skuDataRaw: String(row[skuCol] ?? ''), sizeRaw: skuData.sizeRaw,
       sizeNormalized: normalizeSize(skuData.sizeRaw), attributes: skuData.attributes,
       sourceUrl, rowNumber: index + headerAt + 2, warnings,
     })
