@@ -428,12 +428,13 @@ export default function AdminEntriesERP() {
     setNotice('Producto y ' + list.length + ' variante(s) creados con SKU automático. Añade cantidades y costes de compra.')
   }
 
-  function addSheinImportRows(imported: Array<{ row: SheinImportRow; variantId: string }>) {
+  function addSheinImportRows(imported: Array<{ row: SheinImportRow; variant: Variant }>) {
     setLines(current => {
       const next = new Map(current.map(line => [line.variantId, line]))
-      for (const { row, variantId } of imported) {
-        const variant = variants.find(item => item.id === variantId)
+      for (const { row, variant: importedVariant } of imported) {
+        const variant = variants.find(item => item.id === importedVariant.id) ?? importedVariant
         if (!variant?.products) continue
+        const variantId = variant.id
         const existing = next.get(variantId)
         const incomingQty = Math.max(1, Math.trunc(row.quantity))
         const incomingCost = row.landedUnitCostUsd
@@ -448,7 +449,8 @@ export default function AdminEntriesERP() {
       }
       return [...next.values()]
     })
-    setSelectedLineId(imported[0]?.variantId ?? '')
+    setSelectedLineId(imported[0]?.variant.id ?? '')
+    void load()
     setNotice('Datos SHEIN añadidos. Revisa especialmente cantidades, variantes, peso, precio de venta y fotografías antes de registrar.')
     setError('')
   }
