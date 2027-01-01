@@ -213,6 +213,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     const selected = rows.filter(row => Boolean(mapping[row.rowNumber]) && row.currency === 'USD' && !row.warnings.some(warning => warning.startsWith('Precio no válido')))
     if (selected.length && !quantityConfirmed) { setError('Confirma primero que has revisado las cantidades del carrito; Share-A-Cart suele exportarlas como 1.'); return }
     setBusy('save'); setError('')
+    const newlyLinkedProducts: Record<string, string> = {}
     try {
       for (const group of groups) {
         const groupRows = group.rows
@@ -220,6 +221,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
         const mappedProducts = [...new Set(selectedGroupRows.map(row => variants.find(item => item.id === mapping[row.rowNumber])?.product_id).filter(Boolean))]
         if (mappedProducts.length > 1) throw new Error('El producto SHEIN ' + group.externalProductId + ' está vinculado a más de un producto LIBRE. Corrige sus asociaciones.')
         const productId = mappedProducts[0] ?? null
+        if (productId) newlyLinkedProducts[group.externalProductId] = productId
         const linkedVariant = selectedGroupRows.map(row => variants.find(item => item.id === mapping[row.rowNumber])).find(item => item !== undefined)
         const suggestion = suggestions[group.externalProductId]
         const { error: productError } = await supabase.rpc('link_shein_source_product', {
@@ -245,11 +247,11 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
           if (variantError) throw variantError
         }
       }
+      setSourceProductIds(current => ({ ...current, ...newlyLinkedProducts }))
       if (selected.length) {
         onImport(selected.map(row => ({ row, variant: variants.find(item => item.id === mapping[row.rowNumber])! })))
-        onClose()
       } else {
-        setMessage('Memoria SHEIN guardada. Crea los productos y variantes nuevos con el flujo habitual y vuelve a importar para vincularlos.')
+        setMessage('Memoria SHEIN guardada. Puedes crear ahora los borradores de los productos nuevos que siguen sin vincular.')
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los vínculos SHEIN.')
