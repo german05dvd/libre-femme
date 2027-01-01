@@ -13,6 +13,7 @@ import AdminSalesInventoryV1 from './AdminSalesInventoryV1.tsx'
 import AdminFinanceV1 from './AdminFinanceV1.tsx'
 import AdminCashflowV1 from './AdminCashflowV1.tsx'
 import './admin-theme.css'
+import './admin-erp.css'
 
 const path = window.location.pathname
 const isAdminHomeRoute = path === '/admin' || path === '/admin/' || path === '/admin/login'
