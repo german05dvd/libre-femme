@@ -53,6 +53,7 @@ type EntryLine = {
   category?: string
   sourceProductId?: string
   reviewNotes?: string
+  requiresReview?: boolean
 }
 type Purchase = {
   id: string
@@ -249,7 +250,7 @@ export default function AdminEntriesERP() {
     if (exact) return { label: 'SKU listo', ok: true }
     return { label: 'Falta foto', ok: false }
   }
-  const lineErrors = lines.filter(line => (line.isDraft && !line.productName.trim())
+  const lineErrors = lines.filter(line => line.requiresReview || (line.isDraft && !line.productName.trim())
     || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
     || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) <= 0
@@ -458,6 +459,12 @@ export default function AdminEntriesERP() {
     setNotice('Producto y ' + list.length + ' variante(s) creados con SKU automático. Añade cantidades y costes de compra.')
   }
 
+  function confirmDraftAsNew(productKey: string) {
+    setLines(current => current.map(line => line.isDraft && line.draftProductKey === productKey
+      ? { ...line, requiresReview: false }
+      : line))
+  }
+
   function addSheinImportRows(imported: PreparedSheinRow[]) {
     const missingMatches = imported.filter(row => row.matchedSku && !variants.some(variant => variant.sku.toLocaleLowerCase() === row.matchedSku?.toLocaleLowerCase()))
     if (missingMatches.length) {
@@ -513,6 +520,7 @@ export default function AdminEntriesERP() {
             draftProductKey: row.productKey,
             sourceProductId: row.productKey,
             reviewNotes: row.reviewNotes,
+            requiresReview: row.action === 'REVIEW',
           })
         }
       }
@@ -802,6 +810,7 @@ export default function AdminEntriesERP() {
                       <small>Nuevo producto · SHEIN {line.sourceProductId}</small>
                       <input aria-label="Categoría" value={line.category ?? ''} placeholder="Categoría" onChange={event => updateLine(line.variantId, 'category', event.target.value)}/>
                       {line.reviewNotes && <small className="shein-warning">{line.reviewNotes}</small>}
+                      {line.requiresReview && <button type="button" className="erp-text-button" onClick={() => confirmDraftAsNew(line.draftProductKey ?? '')}>Confirmar como producto nuevo</button>}
                     </> : <><strong>{line.productName}</strong><small>{line.sku}</small></>}</td>
                     <td>{line.isDraft ? <>
                       <input aria-label="Color" value={line.color ?? ''} placeholder="Color" onChange={event => updateLine(line.variantId, 'color', event.target.value)}/>
