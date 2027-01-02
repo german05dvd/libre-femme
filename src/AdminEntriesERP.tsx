@@ -289,7 +289,15 @@ export default function AdminEntriesERP() {
   }
 
   function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb' | 'productName' | 'category' | 'color' | 'size', value: string) {
-    setLines(current => current.map(line => line.variantId === id ? { ...line, [key]: value } : line))
+    setLines(current => {
+      const target = current.find(line => line.variantId === id)
+      if (!target) return current
+      return current.map(line => {
+        const sameProduct = target.isDraft && line.isDraft && target.draftProductKey === line.draftProductKey
+        if (line.variantId !== id && !(sameProduct && (key === 'productName' || key === 'category'))) return line
+        return { ...line, [key]: value }
+      })
+    })
   }
 
   function prepareDuplicate(line: EntryLine) {
