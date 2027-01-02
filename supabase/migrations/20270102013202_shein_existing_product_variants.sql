@@ -88,6 +88,9 @@ begin
     end if;
 
     draft_key := nullif(trim(coalesce(item_record->>'draft_product_key', '')), '');
+    if draft_key is not null and (item_record->>'unit_cost')::numeric <= 0 then
+      raise exception 'New products require a positive landed unit cost. Review the source currency and cost before registering';
+    end if;
     if draft_key is not null then
       product_name := nullif(trim(coalesce(item_record->>'draft_product_name', '')), '');
       product_category := nullif(trim(coalesce(item_record->>'draft_product_category', '')), '');
