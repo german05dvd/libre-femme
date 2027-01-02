@@ -64,6 +64,9 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
     if ((actionValue === 'existing' || actionValue === 'existente') && !matchedSku) {
       throw new Error('Fila ' + (index + 2) + ': LIBRE_ACTION indica EXISTING pero falta LIBRE_MATCH_SKU.')
     }
+    if (matchedSku && actionValue && actionValue !== 'existing' && actionValue !== 'existente') {
+      throw new Error('Fila ' + (index + 2) + ': LIBRE_MATCH_SKU solo puede rellenarse cuando LIBRE_ACTION sea EXISTING.')
+    }
     const rawHex = colorHexCol >= 0 ? String(row[colorHexCol] ?? '').trim() : ''
     const colorHex = /^#[0-9a-f]{6}$/i.test(rawHex) ? rawHex : null
     const reviewNotes = [
