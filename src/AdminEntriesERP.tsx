@@ -830,7 +830,7 @@ export default function AdminEntriesERP() {
                   return <tr key={line.variantId} className={selectedLineId === line.variantId ? 'selected' : ''} onClick={() => setSelectedLineId(line.variantId)}>
                     <td className="entry-product-cell">
                       <div className="entry-name-category">
-                        {line.isDraft ? <input className="entry-product-name" aria-label="Nombre del producto" value={line.productName} disabled={Boolean(line.draftExistingProductId)} onChange={event => updateLine(line.variantId, 'productName', event.target.value)}/> : <strong className="entry-product-name">{line.productName}</strong>}
+                        {line.isDraft ? <input className="entry-product-name" aria-label="Nombre del producto" value={line.productName} disabled={Boolean(line.draftExistingProductId)} onChange={event => updateLine(line.variantId, 'productName', event.target.value)}/> : <><strong className="entry-product-name">{line.productName}</strong><small className="entry-category-label">{line.category || 'Sin categoría'}</small></>}
                         {line.isDraft ? <input className="entry-category" aria-label="Categoría" value={line.category ?? ''} placeholder="Categoría" disabled={Boolean(line.draftExistingProductId)} onChange={event => updateLine(line.variantId, 'category', event.target.value)}/> : <small className="entry-category-label">{line.category || 'Sin categoría'}</small>}
                         {line.sourceTitle && <button type="button" className="entry-original-toggle" onClick={event => {event.stopPropagation();setOriginalTitleLineId(current => current === line.variantId ? '' : line.variantId)}}>Nombre SHEIN</button>}
                       </div>
