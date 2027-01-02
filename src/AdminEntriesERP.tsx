@@ -254,6 +254,7 @@ export default function AdminEntriesERP() {
   const lineErrors = lines.filter(line => line.requiresReview || (line.isDraft && !line.productName.trim())
     || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
+    || (line.isDraft && Number(line.unitCost) <= 0)
     || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) <= 0
     || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
   const missingPhotos = lines.filter(line => !line.isDraft && !imageStatus(line).ok).length
@@ -845,7 +846,7 @@ export default function AdminEntriesERP() {
               </tbody>
             </table>
           </div>
-          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) pendientes: completa cantidad, coste, precio de venta y peso; confirma también las coincidencias marcadas para revisión.</p>}
+          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) pendientes: completa cantidad, coste de compra positivo, precio de venta y peso; confirma también las coincidencias marcadas para revisión.</p>}
           <div className="erp-entry-summary">
             <div><span>Variantes</span><strong>{lines.length}</strong></div>
             <div><span>Unidades</span><strong>{units}</strong></div>
