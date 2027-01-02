@@ -102,6 +102,7 @@ const emptyLine = (variant: Variant): EntryLine => ({
   sku: variant.sku,
   productId: variant.product_id,
   productName: variant.products?.name ?? 'Producto',
+  category: variant.products?.category ?? '',
   color: variant.color,
   colorHex: variant.color_hex,
   size: variant.size,
@@ -498,9 +499,9 @@ export default function AdminEntriesERP() {
             const totalQty = oldQty + row.quantity
             const oldCost = Number(existing.unitCost) || 0
             const weightedCost = totalQty > 0 ? ((oldQty * oldCost) + row.quantity * row.unitCost) / totalQty : row.unitCost
-            next.set(variant.id, { ...existing, quantity: String(totalQty), unitCost: weightedCost.toFixed(2) })
+            next.set(variant.id, { ...existing, sourceTitle: existing.sourceTitle || row.sourceTitle, quantity: String(totalQty), unitCost: weightedCost.toFixed(2) })
           } else {
-            next.set(variant.id, { ...emptyLine(variant), quantity: String(row.quantity), unitCost: row.unitCost.toFixed(2) })
+            next.set(variant.id, { ...emptyLine(variant), sourceTitle: row.sourceTitle, quantity: String(row.quantity), unitCost: row.unitCost.toFixed(2) })
           }
           continue
         }
