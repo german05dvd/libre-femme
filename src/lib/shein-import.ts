@@ -3,6 +3,7 @@ export type PreparedSheinRow = {
   sourceTitle: string
   sourceSku: string | null
   matchedSku: string | null
+  matchedProductSku: string | null
   action: 'NEW' | 'EXISTING' | 'REVIEW'
   productName: string
   category: string
@@ -24,7 +25,8 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
   const titleCol = find('sheintitleoriginal', 'originaltitle', 'title')
   const skuCol = find('sheinsku', 'sourcesku', 'sku')
   const matchedSkuCol = find('librematchsku', 'matchsku', 'existinglibresku')
-  const actionCol = find('libre_action', 'libreaction', 'action')
+  const matchedProductSkuCol = find('libreparentmatchsku', 'parentmatchsku', 'existingproductsku')
+  const actionCol = find('libreaction', 'action')
   const nameCol = find('librename', 'normalizedname', 'productname')
   const categoryCol = find('librecategory', 'category')
   const colorCol = find('librecolor', 'color')
@@ -79,6 +81,7 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
       sourceTitle: titleCol >= 0 ? String(row[titleCol] ?? '').trim() : '',
       sourceSku: skuCol >= 0 ? String(row[skuCol] ?? '').trim() || null : null,
       matchedSku: matchedSku || null,
+      matchedProductSku: matchedProductSkuCol >= 0 ? String(row[matchedProductSkuCol] ?? '').trim() || null : null,
       action: (() => {
         const raw = actionCol >= 0 ? normalize(String(row[actionCol] ?? '')) : ''
         if (raw === 'existing' || raw === 'existente') return 'EXISTING' as const
