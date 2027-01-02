@@ -123,7 +123,12 @@ export async function parseXlsx(file: File): Promise<TabularData> {
     const headers = row.map(normalizeHeader)
     return requiredSheinHeaders.every(header => headers.includes(header))
   })
-  const headerIndex = sheinHeaderIndex >= 0 ? sheinHeaderIndex : 0
+  const requiredPreparedHeaders = ['sheinid', 'librename', 'librecategory', 'quantity', 'landedunitcostusd']
+  const preparedHeaderIndex = rows.findIndex(row => {
+    const headers = row.map(normalizeHeader)
+    return requiredPreparedHeaders.every(header => headers.includes(header))
+  })
+  const headerIndex = preparedHeaderIndex >= 0 ? preparedHeaderIndex : sheinHeaderIndex >= 0 ? sheinHeaderIndex : 0
   return { headers: rows[headerIndex].map(v => v.trim()), rows: rows.slice(headerIndex + 1) }
 }
 
