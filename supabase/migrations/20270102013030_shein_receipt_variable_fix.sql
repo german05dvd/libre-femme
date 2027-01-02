@@ -71,6 +71,7 @@ begin
     group by x.value->>'draft_product_key'
     having count(distinct coalesce(nullif(trim(x.value->>'draft_product_name'), ''), '')) > 1
        or count(distinct coalesce(nullif(trim(x.value->>'draft_product_category'), ''), '')) > 1
+       or count(distinct coalesce(nullif(trim(x.value->>'draft_existing_product_id'), ''), '')) > 1
   ) then
     raise exception 'All variants of the same new product must share one product name and category';
   end if;
