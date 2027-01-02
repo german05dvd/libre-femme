@@ -821,11 +821,11 @@ export default function AdminEntriesERP() {
                   const photo = imageStatus(line)
                   return <tr key={line.variantId} className={selectedLineId === line.variantId ? 'selected' : ''} onClick={() => setSelectedLineId(line.variantId)}>
                     <td>{line.isDraft ? <>
-                      <input aria-label="Nombre del producto" value={line.productName} onChange={event => updateLine(line.variantId, 'productName', event.target.value)}/>
-                      <small>Nuevo producto · SHEIN {line.sourceProductId}</small>
-                      <input aria-label="Categoría" value={line.category ?? ''} placeholder="Categoría" onChange={event => updateLine(line.variantId, 'category', event.target.value)}/>
+                      <input aria-label="Nombre del producto" value={line.productName} disabled={Boolean(line.draftExistingProductId)} onChange={event => updateLine(line.variantId, 'productName', event.target.value)}/>
+                      <small>{line.draftExistingProductId ? 'Nueva variante de producto existente' : 'Nuevo producto'} · SHEIN {line.sourceProductId}</small>
+                      <input aria-label="Categoría" value={line.category ?? ''} placeholder="Categoría" disabled={Boolean(line.draftExistingProductId)} onChange={event => updateLine(line.variantId, 'category', event.target.value)}/>
                       {line.reviewNotes && <small className="shein-warning">{line.reviewNotes}</small>}
-                      {line.requiresReview && <button type="button" className="erp-text-button" onClick={() => confirmDraftAsNew(line.draftProductKey ?? '')}>Confirmar como producto nuevo</button>}
+                      {line.requiresReview && <button type="button" className="erp-text-button" onClick={() => confirmDraftAsNew(line.draftProductKey ?? '')}>{line.draftExistingProductId ? 'Confirmar como nueva variante' : 'Confirmar como producto nuevo'}</button>}
                     </> : <><strong>{line.productName}</strong><small>{line.sku}</small></>}</td>
                     <td>{line.isDraft ? <>
                       <input aria-label="Color" value={line.color ?? ''} placeholder="Color" onChange={event => updateLine(line.variantId, 'color', event.target.value)}/>
