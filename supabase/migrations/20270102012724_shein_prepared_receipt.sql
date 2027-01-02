@@ -19,7 +19,7 @@ declare
   product_name text;
   product_category text;
   product_slug text;
-  purchase_id uuid;
+  v_purchase_id uuid;
   purchase_status text;
   existing_fingerprint text;
   request_fingerprint text;
@@ -39,16 +39,16 @@ begin
   request_fingerprint := md5(concat_ws(chr(31), coalesce(p_purchase_date, current_date)::text, coalesce(p_notes, ''), p_items::text));
 
   select p.id, p.status, p.entry_request_fingerprint
-    into purchase_id, purchase_status, existing_fingerprint
+    into v_purchase_id, purchase_status, existing_fingerprint
   from public.purchases p
   where p.entry_request_id = p_request_id
   for update;
 
-  if purchase_id is not null then
+  if v_purchase_id is not null then
     if existing_fingerprint is distinct from request_fingerprint then
       raise exception 'This request id was already used with different entry data';
     end if;
-    if purchase_status = 'received' then return purchase_id; end if;
+    if purchase_status = 'received' then return v_purchase_id; end if;
     if purchase_status = 'cancelled' then raise exception 'Cancelled entries cannot be received'; end if;
     raise exception 'This entry request already exists and is not completed';
   end if;
@@ -141,21 +141,21 @@ begin
     ));
   end loop;
 
-  purchase_id := public.save_purchase_entry(null, p_request_id, null, null,
+  v_purchase_id := public.save_purchase_entry(null, p_request_id, null, null,
     coalesce(p_purchase_date, current_date), p_notes, resolved_items, '[]'::jsonb);
 
   update public.purchases
   set entry_request_id = p_request_id, entry_request_fingerprint = request_fingerprint
-  where id = purchase_id;
+  where id = v_purchase_id;
 
   update public.purchase_items pi
   set weight_lb_snapshot = (x.value->>'weight_lb')::numeric
   from jsonb_array_elements(resolved_items) as x(value)
-  where pi.purchase_id = purchase_id
+  where pi.purchase_id = v_purchase_id
     and pi.variant_id = (x.value->>'variant_id')::uuid;
 
-  perform public.confirm_purchase_receipt(purchase_id);
-  return purchase_id;
+  perform public.confirm_purchase_receipt(v_purchase_id);
+  return v_purchase_id;
 end;
 $function$;
 
