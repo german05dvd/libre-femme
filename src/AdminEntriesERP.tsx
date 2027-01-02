@@ -50,6 +50,7 @@ type EntryLine = {
   unitCost: string
   isDraft?: boolean
   draftProductKey?: string
+  draftExistingProductId?: string
   category?: string
   sourceProductId?: string
   reviewNotes?: string
@@ -466,16 +467,27 @@ export default function AdminEntriesERP() {
   }
 
   function addSheinImportRows(imported: PreparedSheinRow[]) {
-    const missingMatches = imported.filter(row => row.matchedSku && !variants.some(variant => variant.sku.toLocaleLowerCase() === row.matchedSku?.toLocaleLowerCase()))
-    if (missingMatches.length) {
-      throw new Error('Claude ha indicado SKU de LIBRE que no existen en el catálogo: ' + missingMatches.map(row => row.matchedSku).join(', ') + '. Corrige el Excel antes de importarlo.')
+    const productIdBySheinKey = new Map<string, string>()
+    const variantByMatchedSku = new Map<string, Variant>()
+    for (const row of imported) {
+      for (const sku of [row.matchedSku, row.matchedProductSku].filter(Boolean) as string[]) {
+        const variant = variants.find(item => item.sku.toLocaleLowerCase() === sku.toLocaleLowerCase())
+        if (!variant?.products) throw new Error('Claude ha indicado un SKU de LIBRE que no existe en el catálogo: ' + sku + '. Corrige el Excel antes de importarlo.')
+        variantByMatchedSku.set(sku.toLocaleLowerCase(), variant)
+        const existingProductId = productIdBySheinKey.get(row.productKey)
+        if (existingProductId && existingProductId !== variant.product_id) {
+          throw new Error('El producto SHEIN ' + row.productKey + ' se ha asociado a más de un producto LIBRE. Revisa sus coincidencias.')
+        }
+        productIdBySheinKey.set(row.productKey, variant.product_id)
+      }
     }
+
     setLines(current => {
       const next = new Map(current.map(line => [line.variantId, line]))
       for (const row of imported) {
         if (row.matchedSku) {
-          const variant = variants.find(item => item.sku.toLocaleLowerCase() === row.matchedSku?.toLocaleLowerCase())
-          if (!variant?.products) continue
+          const variant = variantByMatchedSku.get(row.matchedSku.toLocaleLowerCase())
+          if (!variant) continue
           const existing = next.get(variant.id)
           if (existing) {
             const oldQty = Math.max(0, Number(existing.quantity) || 0)
@@ -501,6 +513,8 @@ export default function AdminEntriesERP() {
             quantity: String(totalQty),
             unitCost: weightedCost.toFixed(2),
             reviewNotes: [existing.reviewNotes, row.reviewNotes].filter(Boolean).join(' · '),
+            requiresReview: Boolean(existing.requiresReview || row.action === 'REVIEW'),
+            draftExistingProductId: productIdBySheinKey.get(row.productKey) ?? existing.draftExistingProductId,
           })
         } else {
           next.set(variantKey, {
@@ -518,6 +532,7 @@ export default function AdminEntriesERP() {
             unitCost: row.unitCost.toFixed(2),
             isDraft: true,
             draftProductKey: row.productKey,
+            draftExistingProductId: productIdBySheinKey.get(row.productKey),
             sourceProductId: row.productKey,
             reviewNotes: row.reviewNotes,
             requiresReview: row.action === 'REVIEW',
@@ -528,15 +543,14 @@ export default function AdminEntriesERP() {
     })
     const first = imported[0]
     if (first) {
-      if (first.matchedSku) setSelectedLineId(variants.find(item => item.sku.toLocaleLowerCase() === first.matchedSku?.toLocaleLowerCase())?.id ?? '')
+      if (first.matchedSku) setSelectedLineId(variantByMatchedSku.get(first.matchedSku.toLocaleLowerCase())?.id ?? '')
       else setSelectedLineId('shein:' + JSON.stringify([first.productKey, (first.color ?? '').trim().toLocaleLowerCase(), (first.size ?? '').trim().toLocaleLowerCase()]))
     }
     const existingCount = imported.filter(row => row.matchedSku).length
     const newCount = imported.length - existingCount
-    setNotice(imported.length + ' línea(s) cargadas en la entrada: ' + existingCount + ' vinculada(s) a SKU existentes y ' + newCount + ' producto(s)/variante(s) pendiente(s) de crear. Completa precio de venta y peso; las fotos se añaden después.')
+    setNotice(imported.length + ' línea(s) cargadas en la entrada: ' + existingCount + ' variante(s) existentes y ' + newCount + ' variante(s) nuevas o pendientes. Completa precio de venta y peso; las fotos se añaden después.')
     setError('')
   }
-
   async function importPhotoZip(file: File) {
     if (!supabase) return
     setZipBusy(true)
@@ -614,6 +628,7 @@ export default function AdminEntriesERP() {
     const hasDraftProducts = lines.some(line => line.isDraft)
     const payload = lines.map(line => line.isDraft ? ({
       draft_product_key: line.draftProductKey,
+      draft_existing_product_id: line.draftExistingProductId ?? null,
       draft_product_name: line.productName.trim(),
       draft_product_category: line.category?.trim() || null,
       draft_color: line.color?.trim() || null,
