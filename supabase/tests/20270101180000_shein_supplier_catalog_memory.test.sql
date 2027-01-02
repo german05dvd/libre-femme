@@ -18,8 +18,8 @@ select ok(
   'Anonymous users cannot link supplier products'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.link_shein_source_product(text,text,text,uuid,text,text,jsonb)', 'EXECUTE'),
-  'Authenticated role can call the guarded product-link RPC'
+  not has_function_privilege('authenticated', 'public.link_shein_source_product(text,text,text,uuid,text,text,jsonb)', 'EXECUTE'),
+  'Legacy product-link RPC is disabled; SHEIN history is raw-only'
 );
 
 select ok(
