@@ -40,6 +40,7 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
     ['SHEIN_ID', idCol],
     ['LIBRE_NAME', nameCol],
     ['LIBRE_CATEGORY', categoryCol],
+    ['LIBRE_ACTION', actionCol],
     ['QUANTITY', quantityCol],
     ['LANDED_UNIT_COST_USD', costCol],
   ]
@@ -63,6 +64,9 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
 
     const actionValue = actionCol >= 0 ? normalize(String(row[actionCol] ?? '')) : ''
     const matchedSku = matchedSkuCol >= 0 ? String(row[matchedSkuCol] ?? '').trim() : ''
+    if (!['new', 'existing', 'existente', 'review', 'revisar'].includes(actionValue)) {
+      throw new Error('Fila ' + (index + 2) + ': LIBRE_ACTION debe ser NEW, EXISTING o REVIEW.')
+    }
     if ((actionValue === 'existing' || actionValue === 'existente') && !matchedSku) {
       throw new Error('Fila ' + (index + 2) + ': LIBRE_ACTION indica EXISTING pero falta LIBRE_MATCH_SKU.')
     }
