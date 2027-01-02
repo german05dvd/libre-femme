@@ -372,3 +372,28 @@ strong.entry-product-name { display:block; overflow-wrap:anywhere; }
 
 /* Claude review message stays on a single line in the receipt table */
 .entry-claude-message { display:block; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+/* Receiving row: compact product column and aligned variant fields */
+.erp-data-table { min-width:1080px; table-layout:fixed; }
+.erp-data-table th:nth-child(1), .erp-data-table td:nth-child(1) { width:245px; }
+.erp-data-table th:nth-child(2), .erp-data-table td:nth-child(2) { width:190px; }
+.erp-data-table td.entry-product-cell { width:245px; min-width:245px; }
+.entry-name-category { display:flex; align-items:center; gap:5px; flex-wrap:nowrap; }
+.entry-product-name { flex:1 1 auto!important; width:auto!important; min-width:0!important; max-width:145px; min-height:30px!important; padding:5px 6px!important; font-size:10px!important; line-height:1.2; }
+strong.entry-product-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.entry-category, .entry-category-label { flex:0 1 65px; width:65px!important; min-width:0!important; max-width:65px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.entry-original-toggle { padding:4px 5px; font-size:8px; }
+.entry-sku { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.entry-variant-cell { min-width:0; }
+.entry-variant-fields { display:flex; align-items:center; gap:6px; position:relative; }
+.entry-color-control { flex:1 1 95px; min-width:0; }
+.entry-color-control input { width:65px!important; min-width:0; }
+.entry-color-swatch { width:22px; height:22px; flex-basis:22px; }
+.entry-size { width:62px!important; min-width:0; margin-top:0!important; }
+.entry-variant-fields .entry-color-popover { position:absolute; top:100%; left:0; min-width:150px; }
+.erp-data-table td input { max-width:100%; }
+@media(max-width:760px) {
+  .erp-data-table td.entry-product-cell { min-width:245px; }
+  .entry-product-name { flex-basis:auto!important; max-width:135px; }
+  .entry-variant-fields { gap:4px; }
+}
