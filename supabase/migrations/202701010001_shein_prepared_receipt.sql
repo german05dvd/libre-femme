@@ -64,6 +64,17 @@ begin
     raise exception 'The Excel contains duplicate color and size combinations for the same product. Combine duplicate lines before registering';
   end if;
 
+  if exists (
+    select 1
+    from jsonb_array_elements(p_items) as x(value)
+    where nullif(trim(coalesce(x.value->>'draft_product_key', '')), '') is not null
+    group by x.value->>'draft_product_key'
+    having count(distinct coalesce(nullif(trim(x.value->>'draft_product_name'), ''), '')) > 1
+       or count(distinct coalesce(nullif(trim(x.value->>'draft_product_category'), ''), '')) > 1
+  ) then
+    raise exception 'All variants of the same new product must share one product name and category';
+  end if;
+
   for item_record in select value from jsonb_array_elements(p_items)
   loop
     if coalesce(item_record->>'quantity', '') !~ '^[1-9][0-9]*$'
