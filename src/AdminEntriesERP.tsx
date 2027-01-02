@@ -260,7 +260,7 @@ export default function AdminEntriesERP() {
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
     || (line.isDraft && Number(line.unitCost) <= 0)
     || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) <= 0
-    || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
+ )
   const missingPhotos = lines.filter(line => !line.isDraft && !imageStatus(line).ok).length
   const canRegister = lines.length > 0 && lineErrors.length === 0 && missingPhotos === 0 && Boolean(purchaseDate)
 
@@ -644,7 +644,7 @@ export default function AdminEntriesERP() {
       quantity: Number(line.quantity),
       unit_cost: Number(line.unitCost),
       unit_sale_price: Number(line.salePrice),
-      weight_lb: Number(line.weightLb),
+      weight_lb: null,
     }) : ({
       variant_id: line.variantId,
       quantity: Number(line.quantity),
@@ -822,7 +822,7 @@ export default function AdminEntriesERP() {
 
           <div className="erp-table-wrap">
             <table className="erp-data-table">
-              <thead><tr><th>Producto / categoría</th><th>Color / talla</th><th>Foto</th><th>Cantidad</th><th>Coste USD</th><th>Venta USD / peso lb</th><th>Total compra</th><th/></tr></thead>
+              <thead><tr><th>Producto / categoría</th><th>Color / talla</th><th>Foto</th><th>Cantidad</th><th>Coste USD</th><th>Venta USD</th><th>Total compra</th><th/></tr></thead>
               <tbody>
                 {lines.map(line => {
                   const photo = imageStatus(line)
@@ -836,7 +836,7 @@ export default function AdminEntriesERP() {
                       </div>
                       {originalTitleLineId === line.variantId && <div className="entry-original-popover" onClick={event => event.stopPropagation()}><span>{line.sourceTitle}</span><button type="button" aria-label="Cerrar nombre original" onClick={() => setOriginalTitleLineId('')}>×</button></div>}
                       <small className="entry-sku">{line.isDraft ? (line.draftExistingProductId ? 'Nueva variante de producto existente' : 'Nuevo producto') + ' · SHEIN ' + line.sourceProductId : line.sku}</small>
-                      {line.reviewNotes && <small className="shein-warning">{line.reviewNotes}</small>}
+                      {line.reviewNotes && <small className="shein-warning entry-claude-message" title={line.reviewNotes}>{line.reviewNotes}</small>}
                       {line.requiresReview && <button type="button" className="erp-text-button" onClick={event => {event.stopPropagation();confirmDraftAsNew(line.draftProductKey ?? '')}}>Confirmar</button>}
                     </td>
                     <td className="entry-variant-cell">
@@ -847,7 +847,7 @@ export default function AdminEntriesERP() {
                     <td><span className={line.isDraft ? 'erp-pill warning' : photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
                     <td><input aria-label={'Cantidad ' + (line.sku || line.productName)} type="number" min="1" step="1" value={line.quantity} onChange={event => updateLine(line.variantId, 'quantity', event.target.value)}/></td>
                     <td><input aria-label={'Coste ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.unitCost} placeholder="0.00" onChange={event => updateLine(line.variantId, 'unitCost', event.target.value)}/></td>
-                    <td className="entry-sale-weight"><input aria-label={'Precio venta ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.salePrice} placeholder="Venta" onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/><input aria-label={'Peso unitario en libras ' + (line.sku || line.productName)} type="number" min="0.0001" step="0.0001" value={line.weightLb} placeholder="Peso lb" onChange={event => updateLine(line.variantId, 'weightLb', event.target.value)}/></td>
+                    <td><input aria-label={'Precio venta ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.salePrice} placeholder="Venta" onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/></td>
                     <td>{money((Number(line.quantity) || 0) * (Number(line.unitCost) || 0))}</td>
                     <td><button className="erp-icon-button" type="button" aria-label={'Quitar ' + line.sku} onClick={event => { event.stopPropagation(); setLines(current => current.filter(item => item.variantId !== line.variantId)); if (selectedLineId === line.variantId) setSelectedLineId('') }}>×</button></td>
                   </tr>
@@ -856,11 +856,11 @@ export default function AdminEntriesERP() {
               </tbody>
             </table>
           </div>
-          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) pendientes: completa cantidad, coste de compra positivo, precio de venta y peso; confirma también las coincidencias marcadas para revisión.</p>}
+          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) pendientes: completa cantidad, coste de compra positivo, precio de venta; confirma también las coincidencias marcadas para revisión.</p>}
           <div className="erp-entry-summary">
             <div><span>Variantes</span><strong>{lines.length}</strong></div>
             <div><span>Unidades</span><strong>{units}</strong></div>
-            <div><span>Peso total</span><strong>{totalWeight.toFixed(2)} lb</strong></div>
+            
             <div><span>Total compra</span><strong>{money(merchandiseTotal)}</strong></div>
             <div><span>Valor de venta previsto</span><strong>{money(saleValue)}</strong></div>
           </div>
