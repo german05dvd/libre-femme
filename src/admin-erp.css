@@ -369,3 +369,6 @@ strong.entry-product-name { display:block; overflow-wrap:anywhere; }
 .entry-sale-weight input { width:88px!important; }
 .erp-data-table td input.entry-product-name:disabled, .erp-data-table td input.entry-category:disabled { opacity:.8; }
 @media(max-width:760px) { .erp-data-table td.entry-product-cell { min-width:270px; } .entry-product-name { flex-basis:150px!important; } }
+
+/* Claude review message stays on a single line in the receipt table */
+.entry-claude-message { display:block; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
