@@ -459,17 +459,36 @@ export default function AdminEntriesERP() {
   }
 
   function addSheinImportRows(imported: PreparedSheinRow[]) {
+    const missingMatches = imported.filter(row => row.matchedSku && !variants.some(variant => variant.sku.toLocaleLowerCase() === row.matchedSku?.toLocaleLowerCase()))
+    if (missingMatches.length) {
+      throw new Error('Claude ha indicado SKU de LIBRE que no existen en el catálogo: ' + missingMatches.map(row => row.matchedSku).join(', ') + '. Corrige el Excel antes de importarlo.')
+    }
     setLines(current => {
       const next = new Map(current.map(line => [line.variantId, line]))
       for (const row of imported) {
+        if (row.matchedSku) {
+          const variant = variants.find(item => item.sku.toLocaleLowerCase() === row.matchedSku?.toLocaleLowerCase())
+          if (!variant?.products) continue
+          const existing = next.get(variant.id)
+          if (existing) {
+            const oldQty = Math.max(0, Number(existing.quantity) || 0)
+            const totalQty = oldQty + row.quantity
+            const oldCost = Number(existing.unitCost) || 0
+            const weightedCost = totalQty > 0 ? ((oldQty * oldCost) + row.quantity * row.unitCost) / totalQty : row.unitCost
+            next.set(variant.id, { ...existing, quantity: String(totalQty), unitCost: weightedCost.toFixed(2) })
+          } else {
+            next.set(variant.id, { ...emptyLine(variant), quantity: String(row.quantity), unitCost: row.unitCost.toFixed(2) })
+          }
+          continue
+        }
+
         const variantKey = 'shein:' + JSON.stringify([row.productKey, (row.color ?? '').trim().toLocaleLowerCase(), (row.size ?? '').trim().toLocaleLowerCase()])
         const existing = next.get(variantKey)
         if (existing) {
           const oldQty = Math.max(0, Number(existing.quantity) || 0)
-          const incomingQty = row.quantity
-          const totalQty = oldQty + incomingQty
+          const totalQty = oldQty + row.quantity
           const oldCost = Number(existing.unitCost) || 0
-          const weightedCost = totalQty > 0 ? ((oldQty * oldCost) + incomingQty * row.unitCost) / totalQty : row.unitCost
+          const weightedCost = totalQty > 0 ? ((oldQty * oldCost) + row.quantity * row.unitCost) / totalQty : row.unitCost
           next.set(variantKey, {
             ...existing,
             quantity: String(totalQty),
@@ -500,8 +519,13 @@ export default function AdminEntriesERP() {
       return [...next.values()]
     })
     const first = imported[0]
-    if (first) setSelectedLineId('shein:' + JSON.stringify([first.productKey, (first.color ?? '').trim().toLocaleLowerCase(), (first.size ?? '').trim().toLocaleLowerCase()]))
-    setNotice(imported.length + ' línea(s) preparadas desde el Excel de Claude. Todavía no se ha creado ningún producto. Completa precio de venta y peso; podrás añadir las fotos después de confirmar.')
+    if (first) {
+      if (first.matchedSku) setSelectedLineId(variants.find(item => item.sku.toLocaleLowerCase() === first.matchedSku?.toLocaleLowerCase())?.id ?? '')
+      else setSelectedLineId('shein:' + JSON.stringify([first.productKey, (first.color ?? '').trim().toLocaleLowerCase(), (first.size ?? '').trim().toLocaleLowerCase()]))
+    }
+    const existingCount = imported.filter(row => row.matchedSku).length
+    const newCount = imported.length - existingCount
+    setNotice(imported.length + ' línea(s) cargadas en la entrada: ' + existingCount + ' vinculada(s) a SKU existentes y ' + newCount + ' producto(s)/variante(s) pendiente(s) de crear. Completa precio de venta y peso; las fotos se añaden después.')
     setError('')
   }
 
