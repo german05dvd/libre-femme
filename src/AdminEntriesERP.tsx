@@ -783,7 +783,7 @@ export default function AdminEntriesERP() {
                       <input aria-label="Color" value={line.color ?? ''} placeholder="Color" onChange={event => updateLine(line.variantId, 'color', event.target.value)}/>
                       <input aria-label="Talla" value={line.size ?? ''} placeholder="Talla" onChange={event => updateLine(line.variantId, 'size', event.target.value)}/>
                     </> : <>{line.color || '—'} · {line.size || 'Talla única'}</>}</td>
-                    <td><span className={photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
+                    <td><span className={line.isDraft ? 'erp-pill warning' : photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
                     <td><input aria-label={'Cantidad ' + (line.sku || line.productName)} type="number" min="1" step="1" value={line.quantity} onChange={event => updateLine(line.variantId, 'quantity', event.target.value)}/></td>
                     <td><input aria-label={'Coste ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.unitCost} placeholder="0.00" onChange={event => updateLine(line.variantId, 'unitCost', event.target.value)}/></td>
                     <td><input aria-label={'Precio venta ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.salePrice} placeholder="0.00" onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/></td>
