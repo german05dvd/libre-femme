@@ -247,7 +247,6 @@ export default function AdminEntriesERP() {
   const units = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
   const merchandiseTotal = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unitCost) || 0), 0)
   const saleValue = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.salePrice) || 0), 0)
-  const totalWeight = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.weightLb) || 0), 0)
   const imageUrl = (path: string) => supabase?.storage.from('product-images').getPublicUrl(path).data.publicUrl ?? ''
   const imageStatus = (line: EntryLine) => {
     if (line.isDraft) return { label: 'Añadir después', ok: true }
