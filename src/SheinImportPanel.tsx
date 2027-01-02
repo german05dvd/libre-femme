@@ -60,6 +60,24 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
     catch { /* Import continues if browser storage is unavailable. */ }
   }, [rows, mapping, suggestions, sourceProductIds, draftNames, draftCategories])
 
+  function startNewImport() {
+    if (busy) return
+    setRows([])
+    setMapping({})
+    setSuggestions({})
+    setSourceProductIds({})
+    setDraftNames({})
+    setDraftCategories({})
+    setMessage('')
+    setError('')
+    setAiError('')
+    try { sessionStorage.removeItem(SHEIN_PANEL_KEY) } catch { /* Continue without browser storage. */ }
+    if (fileRef.current) {
+      fileRef.current.value = ''
+      fileRef.current.click()
+    }
+  }
+
   async function readFile(file: File) {
     if (!supabase) { setError('Supabase no está configurado.'); return }
     if (file.size > 20 * 1024 * 1024) { setError('El Excel supera el límite de 20 MB.'); return }
@@ -320,6 +338,7 @@ export default function SheinImportPanel({ variants, onImport, onClose }: Props)
   return <section className="erp-picker shein-import-panel" aria-label="Importar Excel de SHEIN">
     <input ref={fileRef} className="erp-hidden-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = '' }}/>
     {rows.length === 0 && busy !== 'read' && <p className="erp-inline-note">Selecciona un archivo Excel .xlsx desde tu computadora.</p>}
+    {rows.length > 0 && <div className="erp-picker-footer"><button type="button" className="erp-button secondary" onClick={startNewImport} disabled={busy !== ''}>Importar otro Excel</button></div>}
     {busy === 'read' && <p className="erp-inline-note" role="status">Leyendo y validando el archivo…</p>}
     {busy === 'ai' && <p className="erp-inline-note" role="status">Gemini está normalizando los nombres automáticamente…</p>}
     {error && <p className="erp-validation-note" role="alert">{error}</p>}
