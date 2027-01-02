@@ -397,3 +397,112 @@ strong.entry-product-name { overflow:hidden; text-overflow:ellipsis; white-space
   .entry-product-name { flex-basis:auto!important; max-width:135px; }
   .entry-variant-fields { gap:4px; }
 }
+
+
+/* ERP receiving table — balanced hierarchy, readable product identity and compact controls */
+.entry-receipt-table {
+  width:100%;
+  min-width:1120px;
+  table-layout:fixed;
+  border-collapse:separate;
+  border-spacing:0;
+}
+.entry-receipt-table th {
+  padding:11px 12px;
+  color:var(--admin-muted);
+  background:var(--admin-bg-deep);
+  font-size:9px;
+  font-weight:750;
+  letter-spacing:.055em;
+  line-height:1.25;
+  text-transform:uppercase;
+  white-space:normal;
+  vertical-align:middle;
+}
+.entry-receipt-table th:nth-child(1), .entry-receipt-table td:nth-child(1) { width:350px; }
+.entry-receipt-table th:nth-child(2), .entry-receipt-table td:nth-child(2) { width:205px; }
+.entry-receipt-table th:nth-child(3), .entry-receipt-table td:nth-child(3) { width:95px; }
+.entry-receipt-table th:nth-child(4), .entry-receipt-table td:nth-child(4) { width:78px; }
+.entry-receipt-table th:nth-child(5), .entry-receipt-table td:nth-child(5) { width:105px; }
+.entry-receipt-table th:nth-child(6), .entry-receipt-table td:nth-child(6) { width:105px; }
+.entry-receipt-table th:nth-child(7), .entry-receipt-table td:nth-child(7) { width:115px; }
+.entry-receipt-table th:nth-child(8), .entry-receipt-table td:nth-child(8) { width:48px; }
+.entry-receipt-table td {
+  padding:12px;
+  vertical-align:middle;
+  border-bottom:1px solid var(--admin-border-soft);
+  white-space:normal;
+}
+.entry-receipt-table tbody tr { transition:background .15s ease; }
+.entry-receipt-table tbody tr:hover { background:rgba(255,255,255,.025); }
+.entry-receipt-table tbody tr.selected { background:rgba(120,160,190,.075); }
+.entry-receipt-table .entry-product-cell { position:relative; min-width:0; }
+.entry-product-info { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
+.entry-product-name {
+  display:block;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  color:var(--admin-text)!important;
+  background:transparent!important;
+  font-size:12px!important;
+  font-weight:750!important;
+  line-height:1.4!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  box-shadow:none!important;
+}
+.entry-product-info input.entry-product-name {
+  min-height:34px!important;
+  padding:7px 9px!important;
+  border:1px solid var(--admin-border)!important;
+  border-radius:6px!important;
+  background:var(--admin-bg-deep)!important;
+}
+.entry-category, .entry-category-label {
+  display:block;
+  width:auto!important;
+  max-width:100%!important;
+  min-width:0!important;
+  padding:0!important;
+  border:0!important;
+  color:var(--admin-muted)!important;
+  font-size:10px!important;
+  font-weight:500;
+  line-height:1.35;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  background:transparent!important;
+}
+.entry-product-info input.entry-category {
+  min-height:29px!important;
+  padding:5px 8px!important;
+  border:1px solid var(--admin-border)!important;
+  border-radius:6px!important;
+  background:var(--admin-bg-deep)!important;
+}
+.entry-product-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px 9px; width:100%; min-width:0; }
+.entry-product-meta .entry-sku { margin:0; min-width:0; color:var(--admin-subtle); font-size:9px; line-height:1.35; overflow-wrap:anywhere; }
+.entry-original-toggle { padding:4px 7px; border:1px solid var(--admin-border); border-radius:5px; color:var(--admin-accent); background:var(--admin-bg-deep); font-size:9px; font-weight:650; white-space:nowrap; cursor:pointer; }
+.entry-receipt-table .entry-variant-cell { min-width:0; position:relative; }
+.entry-variant-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(55px,.72fr); align-items:center; gap:7px; position:relative; }
+.entry-color-control { display:flex; align-items:center; gap:6px; min-width:0; }
+.entry-color-control input { width:100%!important; min-width:0!important; max-width:none!important; min-height:32px!important; padding:5px 6px!important; font-size:10px!important; }
+.entry-color-swatch { width:23px; height:23px; flex:0 0 23px; border-radius:6px; }
+.entry-size { width:100%!important; min-width:0!important; max-width:none!important; min-height:32px!important; margin:0!important; padding:5px 7px!important; font-size:10px!important; }
+.entry-variant-fields .entry-color-popover { position:absolute; z-index:10; top:calc(100% + 5px); left:0; width:190px; margin:0; }
+.entry-receipt-table td:nth-child(4) input { width:62px!important; min-width:0!important; text-align:center; font-variant-numeric:tabular-nums; }
+.entry-receipt-table td:nth-child(5) input, .entry-receipt-table td:nth-child(6) input { width:100%!important; min-width:0!important; font-variant-numeric:tabular-nums; }
+.entry-receipt-table td:nth-child(7) { color:var(--admin-text); font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.entry-receipt-table td:nth-child(8) { text-align:center; }
+.entry-receipt-table .erp-pill { display:inline-flex; max-width:100%; justify-content:center; padding:5px 7px; font-size:9px; white-space:normal; text-align:center; line-height:1.25; }
+.entry-receipt-table .erp-icon-button { width:30px; height:30px; }
+.entry-receipt-table .entry-original-popover { z-index:12; }
+@media(max-width:760px) {
+  .entry-receipt-table { min-width:1120px; }
+  .entry-receipt-table td { padding:9px; }
+}
