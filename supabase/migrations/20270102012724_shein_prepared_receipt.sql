@@ -14,8 +14,8 @@ declare
   resolved_items jsonb := '[]'::jsonb;
   product_map jsonb := '{}'::jsonb;
   draft_key text;
-  product_id uuid;
-  variant_id uuid;
+  v_product_id uuid;
+  v_variant_id uuid;
   product_name text;
   product_category text;
   product_slug text;
@@ -71,6 +71,7 @@ begin
     group by x.value->>'draft_product_key'
     having count(distinct coalesce(nullif(trim(x.value->>'draft_product_name'), ''), '')) > 1
        or count(distinct coalesce(nullif(trim(x.value->>'draft_product_category'), ''), '')) > 1
+       or count(distinct coalesce(nullif(trim(x.value->>'draft_existing_product_id'), ''), '')) > 1
   ) then
     raise exception 'All variants of the same new product must share one product name and category';
   end if;
@@ -93,21 +94,39 @@ begin
       if product_name is null then raise exception 'Every new product requires a name'; end if;
 
       if product_map ? draft_key then
-        product_id := (product_map->>draft_key)::uuid;
+        v_product_id := (product_map->>draft_key)::uuid;
+      elsif nullif(trim(coalesce(item_record->>'draft_existing_product_id', '')), '') is not null then
+        v_product_id := (item_record->>'draft_existing_product_id')::uuid;
+        if not exists (
+          select 1 from public.products p
+          where p.id = v_product_id and p.status <> 'archived'
+        ) then
+          raise exception 'The matched LIBRE product does not exist or is archived';
+        end if;
+        product_map := jsonb_set(product_map, array[draft_key], to_jsonb(v_product_id::text), true);
       else
         product_slug := trim(both '-' from regexp_replace(lower(product_name), '[^a-z0-9]+', '-', 'g'));
         if product_slug = '' then product_slug := 'shein-product'; end if;
         product_slug := product_slug || '-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
         insert into public.products (name, slug, category, description, status)
         values (product_name, product_slug, product_category, null, 'draft')
-        returning id into product_id;
-        product_map := jsonb_set(product_map, array[draft_key], to_jsonb(product_id::text), true);
+        returning id into v_product_id;
+        product_map := jsonb_set(product_map, array[draft_key], to_jsonb(v_product_id::text), true);
+      end if;
+
+      if exists (
+        select 1 from public.product_variants pv
+        where pv.product_id = v_product_id
+          and lower(coalesce(pv.color, '')) = lower(coalesce(nullif(trim(item_record->>'draft_color'), ''), ''))
+          and lower(coalesce(pv.size, '')) = lower(coalesce(nullif(trim(item_record->>'draft_size'), ''), ''))
+      ) then
+        raise exception 'This color and size already exist in the matched LIBRE product. Use its existing SKU instead';
       end if;
 
       insert into public.product_variants (
         product_id, sku, size, color, color_hex, sale_price, weight_lb, is_active
       ) values (
-        product_id, '',
+        v_product_id, '',
         nullif(trim(coalesce(item_record->>'draft_size', '')), ''),
         nullif(trim(coalesce(item_record->>'draft_color', '')), ''),
         case
@@ -118,22 +137,22 @@ begin
         (item_record->>'unit_sale_price')::numeric(14,2),
         (item_record->>'weight_lb')::numeric(10,4),
         true
-      ) returning id into variant_id;
+      ) returning id into v_variant_id;
     else
       if coalesce(item_record->>'variant_id', '') !~* '^[0-9a-f-]{36}$' then
         raise exception 'A catalog variant or a new product definition is required for every line';
       end if;
-      variant_id := (item_record->>'variant_id')::uuid;
+      v_variant_id := (item_record->>'variant_id')::uuid;
       update public.product_variants
       set sale_price = (item_record->>'unit_sale_price')::numeric(14,2),
           weight_lb = (item_record->>'weight_lb')::numeric(10,4),
           updated_at = now()
-      where id = variant_id and is_active = true;
+      where id = v_variant_id and is_active = true;
       if not found then raise exception 'A selected catalog variant does not exist or is inactive'; end if;
     end if;
 
     resolved_items := resolved_items || jsonb_build_array(jsonb_build_object(
-      'variant_id', variant_id,
+      'variant_id', v_variant_id,
       'quantity', (item_record->>'quantity')::integer,
       'unit_cost', (item_record->>'unit_cost')::numeric(12,2),
       'unit_sale_price', (item_record->>'unit_sale_price')::numeric(14,2),
