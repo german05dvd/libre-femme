@@ -339,3 +339,33 @@
 .shein-quantity-confirm span { display:grid; gap:3px; }
 .shein-quantity-confirm strong { color:var(--admin-text); font-size:10px; }
 .shein-quantity-confirm small { color:var(--admin-muted); font-size:9px; line-height:1.45; }
+
+/* Compact, readable SHEIN receipt table */
+.erp-data-table { min-width:1040px; table-layout:auto; }
+.erp-data-table th { padding:9px 8px; }
+.erp-data-table td { padding:8px; white-space:normal; }
+.erp-data-table td.entry-product-cell { width:340px; min-width:300px; position:relative; }
+.entry-name-category { display:flex; align-items:center; gap:7px; min-width:0; flex-wrap:wrap; }
+.entry-product-name { flex:1 1 190px!important; width:100%!important; min-width:150px!important; min-height:34px!important; padding:7px 9px!important; color:var(--admin-text)!important; font-size:12px!important; font-weight:700; line-height:1.35; white-space:normal; }
+strong.entry-product-name { display:block; overflow-wrap:anywhere; }
+.entry-category, .entry-category-label { flex:0 1 105px; width:105px!important; min-width:75px!important; max-width:125px; color:var(--admin-muted)!important; font-size:9px!important; }
+.entry-category-label { overflow-wrap:anywhere; }
+.entry-original-toggle { flex:0 0 auto; padding:5px 7px; border:1px solid var(--admin-border); border-radius:6px; color:var(--admin-accent); background:var(--admin-bg-deep); font-size:9px; font-weight:700; cursor:pointer; }
+.entry-original-popover { position:relative; display:flex; align-items:flex-start; gap:8px; max-width:100%; margin-top:7px; padding:9px 10px; border:1px solid var(--admin-border); border-radius:7px; color:var(--admin-text); background:#20262d; box-shadow:0 8px 22px rgba(0,0,0,.22); }
+.entry-original-popover span { flex:1; min-width:0; overflow-wrap:anywhere; font-size:10px; line-height:1.45; }
+.entry-original-popover button { flex:0 0 22px; width:22px; height:22px; border:0; border-radius:5px; color:var(--admin-text); background:#343c46; font-size:16px; cursor:pointer; }
+.entry-sku { display:block; margin-top:5px; color:var(--admin-subtle); font-size:9px; }
+.entry-variant-cell { min-width:150px; position:relative; }
+.entry-color-control { display:flex; align-items:center; gap:6px; }
+.entry-color-control input { width:90px!important; min-width:0; }
+.entry-color-swatch { width:25px; height:25px; flex:0 0 25px; border:2px solid rgba(255,255,255,.65); outline:1px solid var(--admin-border); border-radius:6px; cursor:pointer; }
+.entry-color-popover { position:relative; z-index:3; display:grid; gap:8px; margin:6px 0; padding:9px; border:1px solid var(--admin-border); border-radius:8px; background:#20262d; box-shadow:0 8px 22px rgba(0,0,0,.24); }
+.entry-color-swatches { display:grid; grid-template-columns:repeat(6,22px); gap:7px; }
+.entry-color-swatches button { width:22px; height:22px; border:1px solid rgba(255,255,255,.45); border-radius:5px; cursor:pointer; }
+.entry-color-popover label { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--admin-muted); font-size:9px; }
+.entry-color-popover input[type=color] { width:35px!important; height:28px!important; padding:2px!important; }
+.entry-size { margin-top:5px; }
+.entry-sale-weight { display:grid; gap:5px; min-width:100px; }
+.entry-sale-weight input { width:88px!important; }
+.erp-data-table td input.entry-product-name:disabled, .erp-data-table td input.entry-category:disabled { opacity:.8; }
+@media(max-width:760px) { .erp-data-table td.entry-product-cell { min-width:270px; } .entry-product-name { flex-basis:150px!important; } }
