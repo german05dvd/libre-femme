@@ -845,7 +845,7 @@ export default function AdminEntriesERP() {
               </tbody>
             </table>
           </div>
-          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) necesitan cantidad, coste de compra, precio de venta y peso en libras válidos.</p>}
+          {lineErrors.length > 0 && <p className="erp-validation-note">{lineErrors.length} línea(s) pendientes: completa cantidad, coste, precio de venta y peso; confirma también las coincidencias marcadas para revisión.</p>}
           <div className="erp-entry-summary">
             <div><span>Variantes</span><strong>{lines.length}</strong></div>
             <div><span>Unidades</span><strong>{units}</strong></div>
