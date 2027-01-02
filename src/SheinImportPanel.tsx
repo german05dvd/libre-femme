@@ -50,7 +50,6 @@ export default function SheinImportPanel({ onImport, onClose }: Props) {
     {error && <p className="erp-validation-note" role="alert">{error}</p>}
     <div className="erp-picker-footer">
       <button type="button" className="erp-button secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-      <button type="button" className="erp-button primary" onClick={() => fileRef.current?.click()} disabled={busy}>Seleccionar Excel corregido</button>
     </div>
   </section>
 }
