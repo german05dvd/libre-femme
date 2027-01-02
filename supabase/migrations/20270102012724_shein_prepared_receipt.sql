@@ -141,7 +141,7 @@ begin
     ));
   end loop;
 
-  purchase_id := public.save_purchase_entry(null, null, null, null,
+  purchase_id := public.save_purchase_entry(null, p_request_id, null, null,
     coalesce(p_purchase_date, current_date), p_notes, resolved_items, '[]'::jsonb);
 
   update public.purchases
