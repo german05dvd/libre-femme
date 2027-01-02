@@ -2,6 +2,8 @@ export type PreparedSheinRow = {
   productKey: string
   sourceTitle: string
   sourceSku: string | null
+  matchedSku: string | null
+  action: 'NEW' | 'EXISTING' | 'REVIEW'
   productName: string
   category: string
   color: string | null
@@ -21,6 +23,8 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
   const idCol = find('sheinid', 'externalproductid', 'productid')
   const titleCol = find('sheintitleoriginal', 'originaltitle', 'title')
   const skuCol = find('sheinsku', 'sourcesku', 'sku')
+  const matchedSkuCol = find('librematchsku', 'matchsku', 'existinglibresku')
+  const actionCol = find('libre_action', 'libreaction', 'action')
   const nameCol = find('librename', 'normalizedname', 'productname')
   const categoryCol = find('librecategory', 'category')
   const colorCol = find('librecolor', 'color')
@@ -55,6 +59,11 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
     if (!Number.isInteger(rawQuantity) || rawQuantity < 1) throw new Error('Fila ' + (index + 2) + ': QUANTITY debe ser un entero positivo.')
     if (!Number.isFinite(rawCost) || rawCost < 0) throw new Error('Fila ' + (index + 2) + ': LANDED_UNIT_COST_USD no es válido.')
 
+    const actionValue = actionCol >= 0 ? normalize(String(row[actionCol] ?? '')) : ''
+    const matchedSku = matchedSkuCol >= 0 ? String(row[matchedSkuCol] ?? '').trim() : ''
+    if ((actionValue === 'existing' || actionValue === 'existente') && !matchedSku) {
+      throw new Error('Fila ' + (index + 2) + ': LIBRE_ACTION indica EXISTING pero falta LIBRE_MATCH_SKU.')
+    }
     const rawHex = colorHexCol >= 0 ? String(row[colorHexCol] ?? '').trim() : ''
     const colorHex = /^#[0-9a-f]{6}$/i.test(rawHex) ? rawHex : null
     const reviewNotes = [
@@ -66,6 +75,13 @@ export function parsePreparedSheinExcel(headersInput: string[], rows: string[][]
       productKey,
       sourceTitle: titleCol >= 0 ? String(row[titleCol] ?? '').trim() : '',
       sourceSku: skuCol >= 0 ? String(row[skuCol] ?? '').trim() || null : null,
+      matchedSku: matchedSku || null,
+      action: (() => {
+        const raw = actionCol >= 0 ? normalize(String(row[actionCol] ?? '')) : ''
+        if (raw === 'existing' || raw === 'existente') return 'EXISTING' as const
+        if (raw === 'review' || raw === 'revisar') return 'REVIEW' as const
+        return 'NEW' as const
+      })(),
       productName,
       category: String(row[categoryCol] ?? '').trim(),
       color: colorCol >= 0 ? String(row[colorCol] ?? '').trim() || null : null,
