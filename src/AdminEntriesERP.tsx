@@ -5,7 +5,7 @@ import { useAdminAccess } from './AdminERPAccess'
 import { supabase } from './lib/supabase'
 import { readZipFiles } from './lib/entry-import'
 import SheinImportPanel from './SheinImportPanel'
-import type { SheinImportRow } from './lib/shein-import'
+import type { PreparedSheinRow } from './lib/shein-import'
 import './admin-erp.css'
 
 type Product = {
@@ -48,6 +48,11 @@ type EntryLine = {
   weightLb: string
   quantity: string
   unitCost: string
+  isDraft?: boolean
+  draftProductKey?: string
+  category?: string
+  sourceProductId?: string
+  reviewNotes?: string
 }
 type Purchase = {
   id: string
@@ -239,15 +244,17 @@ export default function AdminEntriesERP() {
   const totalWeight = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.weightLb) || 0), 0)
   const imageUrl = (path: string) => supabase?.storage.from('product-images').getPublicUrl(path).data.publicUrl ?? ''
   const imageStatus = (line: EntryLine) => {
+    if (line.isDraft) return { label: 'Añadir después', ok: true }
     const exact = images.find(image => image.variant_id === line.variantId)
     if (exact) return { label: 'SKU listo', ok: true }
     return { label: 'Falta foto', ok: false }
   }
-  const lineErrors = lines.filter(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
+  const lineErrors = lines.filter(line => (line.isDraft && !line.productName.trim())
+    || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1
     || line.unitCost.trim() === '' || !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0
     || line.salePrice.trim() === '' || !Number.isFinite(Number(line.salePrice)) || Number(line.salePrice) <= 0
     || !Number.isFinite(Number(line.weightLb)) || Number(line.weightLb) <= 0)
-  const missingPhotos = lines.filter(line => !imageStatus(line).ok).length
+  const missingPhotos = lines.filter(line => !line.isDraft && !imageStatus(line).ok).length
   const canRegister = lines.length > 0 && lineErrors.length === 0 && missingPhotos === 0 && Boolean(purchaseDate)
 
   function addPickerLines() {
@@ -281,7 +288,7 @@ export default function AdminEntriesERP() {
     setPickerSelections(next)
   }
 
-  function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb', value: string) {
+  function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb' | 'productName' | 'category' | 'color' | 'size', value: string) {
     setLines(current => current.map(line => line.variantId === id ? { ...line, [key]: value } : line))
   }
 
@@ -443,30 +450,50 @@ export default function AdminEntriesERP() {
     setNotice('Producto y ' + list.length + ' variante(s) creados con SKU automático. Añade cantidades y costes de compra.')
   }
 
-  function addSheinImportRows(imported: Array<{ row: SheinImportRow; variant: Variant }>) {
+  function addSheinImportRows(imported: PreparedSheinRow[]) {
     setLines(current => {
       const next = new Map(current.map(line => [line.variantId, line]))
-      for (const { row, variant: importedVariant } of imported) {
-        const variant = variants.find(item => item.id === importedVariant.id) ?? importedVariant
-        if (!variant?.products) continue
-        const variantId = variant.id
-        const existing = next.get(variantId)
-        const incomingQty = Math.max(1, Math.trunc(row.quantity))
-        const incomingCost = row.landedUnitCostUsd
+      for (const row of imported) {
+        const variantKey = 'shein:' + JSON.stringify([row.productKey, (row.color ?? '').trim().toLocaleLowerCase(), (row.size ?? '').trim().toLocaleLowerCase()])
+        const existing = next.get(variantKey)
         if (existing) {
           const oldQty = Math.max(0, Number(existing.quantity) || 0)
-          const newQty = oldQty + incomingQty
-          const weightedCost = newQty > 0 ? ((oldQty * (Number(existing.unitCost) || 0)) + incomingQty * incomingCost) / newQty : incomingCost
-          next.set(variantId, { ...existing, quantity: String(newQty), unitCost: weightedCost.toFixed(2) })
+          const incomingQty = row.quantity
+          const totalQty = oldQty + incomingQty
+          const oldCost = Number(existing.unitCost) || 0
+          const weightedCost = totalQty > 0 ? ((oldQty * oldCost) + incomingQty * row.unitCost) / totalQty : row.unitCost
+          next.set(variantKey, {
+            ...existing,
+            quantity: String(totalQty),
+            unitCost: weightedCost.toFixed(2),
+            reviewNotes: [existing.reviewNotes, row.reviewNotes].filter(Boolean).join(' · '),
+          })
         } else {
-          next.set(variantId, { ...emptyLine(variant), quantity: String(incomingQty), unitCost: incomingCost.toFixed(2) })
+          next.set(variantKey, {
+            variantId: variantKey,
+            sku: row.sourceSku || 'Se asignará al confirmar',
+            productId: '',
+            productName: row.productName,
+            category: row.category,
+            color: row.color,
+            colorHex: row.colorHex,
+            size: row.size,
+            salePrice: '',
+            weightLb: '',
+            quantity: String(row.quantity),
+            unitCost: row.unitCost.toFixed(2),
+            isDraft: true,
+            draftProductKey: row.productKey,
+            sourceProductId: row.productKey,
+            reviewNotes: row.reviewNotes,
+          })
         }
       }
       return [...next.values()]
     })
-    setSelectedLineId(imported[0]?.variant.id ?? '')
-    void load()
-    setNotice('Datos SHEIN añadidos. Revisa especialmente cantidades, variantes, peso, precio de venta y fotografías antes de registrar.')
+    const first = imported[0]
+    if (first) setSelectedLineId('shein:' + JSON.stringify([first.productKey, (first.color ?? '').trim().toLocaleLowerCase(), (first.size ?? '').trim().toLocaleLowerCase()]))
+    setNotice(imported.length + ' línea(s) preparadas desde el Excel de Claude. Todavía no se ha creado ningún producto. Completa precio de venta y peso; podrás añadir las fotos después de confirmar.')
     setError('')
   }
 
@@ -544,7 +571,19 @@ export default function AdminEntriesERP() {
 
   async function registerEntry() {
     if (!supabase || !canRegister) return
-    const payload = lines.map(line => ({
+    const hasDraftProducts = lines.some(line => line.isDraft)
+    const payload = lines.map(line => line.isDraft ? ({
+      draft_product_key: line.draftProductKey,
+      draft_product_name: line.productName.trim(),
+      draft_product_category: line.category?.trim() || null,
+      draft_color: line.color?.trim() || null,
+      draft_color_hex: line.color?.trim() ? line.colorHex : null,
+      draft_size: line.size?.trim() || null,
+      quantity: Number(line.quantity),
+      unit_cost: Number(line.unitCost),
+      unit_sale_price: Number(line.salePrice),
+      weight_lb: Number(line.weightLb),
+    }) : ({
       variant_id: line.variantId,
       quantity: Number(line.quantity),
       unit_cost: Number(line.unitCost),
@@ -557,7 +596,7 @@ export default function AdminEntriesERP() {
     setBusy('register')
     setError('')
     setNotice('')
-    const { data, error: rpcError } = await supabase.rpc('register_purchase_receipt', {
+    const { data, error: rpcError } = await supabase.rpc(hasDraftProducts ? 'register_purchase_receipt_with_drafts' : 'register_purchase_receipt', {
       p_request_id: requestId.current,
       p_purchase_date: purchaseDate,
       p_notes: notes.trim() || null,
@@ -640,13 +679,13 @@ export default function AdminEntriesERP() {
             <button type="button" className="erp-button primary" onClick={() => { setSheinOpen(value => !value); setPickerOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Importar Excel</button>
             <button type="button" className="erp-button secondary" onClick={() => { setPickerOpen(value => !value); setSheinOpen(false); setCreateOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>＋ Cargar del catálogo</button>
             <button type="button" className="erp-button secondary" onClick={() => { setCreateOpen(value => !value); setPickerOpen(false); setDuplicateOpen(false); setEditOpen(false) }}>Crear producto</button>
-            <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareDuplicate(line) }}>Duplicar variante</button>
-            <button type="button" className="erp-button secondary" disabled={!selectedLineId} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line) prepareEdit(line) }}>Editar variante</button>
+            <button type="button" className="erp-button secondary" disabled={!selectedLineId || Boolean(lines.find(item => item.variantId === selectedLineId)?.isDraft)} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line && !line.isDraft) prepareDuplicate(line) }}>Duplicar variante</button>
+            <button type="button" className="erp-button secondary" disabled={!selectedLineId || Boolean(lines.find(item => item.variantId === selectedLineId)?.isDraft)} onClick={() => { const line = lines.find(item => item.variantId === selectedLineId); if (line && !line.isDraft) prepareEdit(line) }}>Editar variante</button>
             <button type="button" className="erp-button secondary" onClick={() => zipInput.current?.click()} disabled={zipBusy}>{zipBusy ? 'Importando fotos…' : 'Importar ZIP de fotos'}</button>
             <input ref={zipInput} className="erp-hidden-input" type="file" accept=".zip,application/zip" onChange={event => { const file = event.target.files?.[0]; if (file) void importPhotoZip(file); event.currentTarget.value = '' }}/>
           </div>
           {zipSummary && <p className="erp-inline-note">{zipSummary}</p>}
-          {sheinOpen && <SheinImportPanel variants={variants} onImport={addSheinImportRows} onClose={() => setSheinOpen(false)} />}
+          {sheinOpen && <SheinImportPanel onImport={addSheinImportRows} onClose={() => setSheinOpen(false)} />}
 
           {pickerOpen && <section className="erp-picker">
             <div className="erp-picker-head"><div><h3>Seleccionar del catálogo</h3><p>Busca el producto, marca todas sus variantes o elige solo las que recibirás.</p></div><button type="button" className="erp-icon-button" onClick={() => setPickerOpen(false)} aria-label="Cerrar">×</button></div>
@@ -726,13 +765,21 @@ export default function AdminEntriesERP() {
                 {lines.map(line => {
                   const photo = imageStatus(line)
                   return <tr key={line.variantId} className={selectedLineId === line.variantId ? 'selected' : ''} onClick={() => setSelectedLineId(line.variantId)}>
-                    <td><strong>{line.productName}</strong><small>{line.sku}</small></td>
-                    <td>{line.color || '—'} · {line.size || 'Talla única'}</td>
+                    <td>{line.isDraft ? <>
+                      <input aria-label="Nombre del producto" value={line.productName} onChange={event => updateLine(line.variantId, 'productName', event.target.value)}/>
+                      <small>Nuevo producto · SHEIN {line.sourceProductId}</small>
+                      <input aria-label="Categoría" value={line.category ?? ''} placeholder="Categoría" onChange={event => updateLine(line.variantId, 'category', event.target.value)}/>
+                      {line.reviewNotes && <small className="shein-warning">{line.reviewNotes}</small>}
+                    </> : <><strong>{line.productName}</strong><small>{line.sku}</small></>}</td>
+                    <td>{line.isDraft ? <>
+                      <input aria-label="Color" value={line.color ?? ''} placeholder="Color" onChange={event => updateLine(line.variantId, 'color', event.target.value)}/>
+                      <input aria-label="Talla" value={line.size ?? ''} placeholder="Talla" onChange={event => updateLine(line.variantId, 'size', event.target.value)}/>
+                    </> : <>{line.color || '—'} · {line.size || 'Talla única'}</>}</td>
                     <td><span className={photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
-                    <td><input aria-label={'Cantidad ' + line.sku} type="number" min="1" step="1" value={line.quantity} onChange={event => updateLine(line.variantId, 'quantity', event.target.value)}/></td>
-                    <td><input aria-label={'Coste ' + line.sku} type="number" min="0" step="0.01" value={line.unitCost} placeholder="0.00" onChange={event => updateLine(line.variantId, 'unitCost', event.target.value)}/></td>
-                    <td><input aria-label={'Precio venta ' + line.sku} type="number" min="0" step="0.01" value={line.salePrice} onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/></td>
-                    <td><input aria-label={'Peso ' + line.sku} type="number" min="0.0001" step="0.0001" value={line.weightLb} placeholder="lb" onChange={event => updateLine(line.variantId, 'weightLb', event.target.value)}/></td>
+                    <td><input aria-label={'Cantidad ' + (line.sku || line.productName)} type="number" min="1" step="1" value={line.quantity} onChange={event => updateLine(line.variantId, 'quantity', event.target.value)}/></td>
+                    <td><input aria-label={'Coste ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.unitCost} placeholder="0.00" onChange={event => updateLine(line.variantId, 'unitCost', event.target.value)}/></td>
+                    <td><input aria-label={'Precio venta ' + (line.sku || line.productName)} type="number" min="0" step="0.01" value={line.salePrice} placeholder="0.00" onChange={event => updateLine(line.variantId, 'salePrice', event.target.value)}/></td>
+                    <td><input aria-label={'Peso ' + (line.sku || line.productName)} type="number" min="0.0001" step="0.0001" value={line.weightLb} placeholder="lb" onChange={event => updateLine(line.variantId, 'weightLb', event.target.value)}/></td>
                     <td>{money((Number(line.quantity) || 0) * (Number(line.unitCost) || 0))}</td>
                     <td><button className="erp-icon-button" type="button" aria-label={'Quitar ' + line.sku} onClick={event => { event.stopPropagation(); setLines(current => current.filter(item => item.variantId !== line.variantId)); if (selectedLineId === line.variantId) setSelectedLineId('') }}>×</button></td>
                   </tr>
