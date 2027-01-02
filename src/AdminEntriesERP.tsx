@@ -288,7 +288,7 @@ export default function AdminEntriesERP() {
     setPickerSelections(next)
   }
 
-  function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb' | 'productName' | 'category' | 'color' | 'size', value: string) {
+  function updateLine(id: string, key: 'quantity' | 'unitCost' | 'salePrice' | 'weightLb' | 'productName' | 'category' | 'color' | 'colorHex' | 'size', value: string) {
     setLines(current => {
       const target = current.find(line => line.variantId === id)
       if (!target) return current
@@ -781,6 +781,7 @@ export default function AdminEntriesERP() {
                     </> : <><strong>{line.productName}</strong><small>{line.sku}</small></>}</td>
                     <td>{line.isDraft ? <>
                       <input aria-label="Color" value={line.color ?? ''} placeholder="Color" onChange={event => updateLine(line.variantId, 'color', event.target.value)}/>
+                      <input aria-label="Tono del color" type="color" value={line.colorHex ?? '#777777'} onChange={event => updateLine(line.variantId, 'colorHex', event.target.value)}/>
                       <input aria-label="Talla" value={line.size ?? ''} placeholder="Talla" onChange={event => updateLine(line.variantId, 'size', event.target.value)}/>
                     </> : <>{line.color || '—'} · {line.size || 'Talla única'}</>}</td>
                     <td><span className={line.isDraft ? 'erp-pill warning' : photo.ok ? 'erp-pill good' : 'erp-pill warning'}>{photo.label}</span></td>
